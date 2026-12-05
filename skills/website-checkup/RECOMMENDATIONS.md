@@ -60,6 +60,11 @@ Skill pages follow `https://www.skills.sh/<owner>/<repo>/<skill-name>`. Before i
 | `playwright-best-practices` (currents-dev/playwright-best-practices-skill) | Selectors, fixtures and CI for a permanent test suite. | [skills.sh](https://www.skills.sh/currents-dev/playwright-best-practices-skill/playwright-best-practices) |
 | `agent-browser` (vercel-labs/agent-browser) | Browser automation for agents. | [skills.sh](https://www.skills.sh/vercel-labs/agent-browser/agent-browser) |
 
+### Cleaner code (sites with their own source code)
+| Skill | Why | Page |
+|---|---|---|
+| `untangle-codebase` (caldoai/skills) | A whole-codebase refactor: finds duplicated logic, hidden dependencies and dead code, redesigns, then fixes and checks until done. Suggest it when the owner has the site's source code (not a hosted builder like Wix or Squarespace) and the audit points to code problems: many HTML errors (MKP-01), JavaScript errors (MKP-03), repeated markup or unused CSS/JS (PERF-06), or a site the owner keeps changing with agents. It only starts when the user types `/untangle-codebase`, and it changes a lot of files: run it on a separate branch, after the launch blockers are fixed, then run Website Checkup again. | [skills.sh](https://www.skills.sh/caldoai/skills/untangle-codebase) |
+
 ### React and Next.js sites
 | Skill | Why | Page |
 |---|---|---|

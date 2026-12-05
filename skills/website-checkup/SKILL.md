@@ -101,6 +101,8 @@ Then tell the user the verdict, the top problems and where the report is. Keep t
 
 At the end, recommend **up to five** other skills or repositories from `RECOMMENDATIONS.md` that match the problems you found and the owner's interests (for example, an SEO skill when SEO failed, a design-taste skill for a designer, a copywriting skill when the content was weak). For each: name, one line on why it fits this site, its skills.sh page and the install command. The skills.sh catalog changes, so open the skill's page first to confirm it still exists; if you have web access, search https://www.skills.sh for a better match. Remind the user that skills run code on their machine: check the skill's audit on skills.sh and read its `SKILL.md` before installing. Never install one yourself unless asked.
 
+When the owner has the site's source code and the audit found code-level problems (HTML errors, JavaScript errors, duplicated or unused code), consider `untangle-codebase` among the five: it is a suggestion only, for after the launch fixes, never part of the audit itself.
+
 ## Re-checks
 
 When the user fixes things and asks again, rerun only the scripts and the checks that failed, and update the report with a "Re-check on <date>" section instead of starting over.
