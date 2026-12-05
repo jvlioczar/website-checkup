@@ -43,7 +43,7 @@ O Website Checkup audita a **parte pública de um site**: tudo o que um visitant
 ### Como plugin do Claude Code (recomendado)
 
 ```
-/plugin marketplace add jvlioczar/websitecheck
+/plugin marketplace add jvlioczar/website-checkup
 /plugin install website-checkup@website-checkup
 ```
 
@@ -60,14 +60,14 @@ ou chamar a skill direto: `/website-checkup:website-checkup https://exemplo.com.
 Instala só a skill `website-checkup`, listada no [skills.sh](https://www.skills.sh). Precisa do Node.js.
 
 ```bash
-npx skills add jvlioczar/websitecheck -a claude-code
+npx skills add jvlioczar/website-checkup -a claude-code
 ```
 
 ### Clonando o repositório
 
 ```bash
-git clone https://github.com/jvlioczar/websitecheck
-cd websitecheck
+git clone https://github.com/jvlioczar/website-checkup
+cd website-checkup
 claude
 ```
 
