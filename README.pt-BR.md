@@ -26,6 +26,18 @@
 
 A lista completa, com prioridade, critério de aprovação e referências oficiais de cada item, está em [CHECKLIST.md](skills/website-check/CHECKLIST.md). A seção 16 explica o que foi unido, atualizado e acrescentado em relação aos checklists clássicos (sai IE9, CSS Lint e "Google Webmaster Tools").
 
+## O que ele não checa
+
+O websitecheck audita a **parte pública de um site**: tudo o que um visitante, um buscador ou um robô de IA alcança sem fazer login. Isso cobre por completo sites simples, blogs, portfólios e landing pages, e também as páginas públicas de sites em WordPress, lojas e aplicações web. Ele **não** testa o que roda por trás:
+
+- **Banco de dados e código do servidor:** integridade dos dados, consultas, regras de negócio, APIs, tarefas em segundo plano.
+- **Áreas com login:** contas, painéis, áreas de membros e painéis de administração. Ele só confere que não estão públicas nem indexadas.
+- **Pagamentos e checkout:** carrinho, gateways de pagamento, fluxos de pedido e reembolso.
+- **Teste de invasão:** SQL injection, XSS, falhas de autenticação, limite de requisições. Ele lê só sinais públicos (HTTPS, cabeçalhos, arquivos expostos). Para isso, use um scanner próprio como o [OWASP ZAP](https://www.zaproxy.org/), com autorização, ou contrate uma auditoria de segurança.
+- **Carga e estresse:** como o site se comporta com muito tráfego. Use uma ferramenta como o [k6](https://grafana.com/oss/k6/).
+- **Operação do servidor:** backups, restauração, proteção do servidor e monitoramento. Ele lista esses pontos como perguntas para o dono.
+- **Sites muito grandes por inteiro:** o crawler checa 60 páginas por padrão. Aumente `--max-pages` ou trate o relatório como amostra.
+
 ## Instalação
 
 ### Como plugin do Claude Code (recomendado)

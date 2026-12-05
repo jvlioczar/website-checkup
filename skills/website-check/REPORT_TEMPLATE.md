@@ -53,6 +53,8 @@ For each problem:
 
 {Each check that was skipped or unverifiable, and why: needs a login, a real device, the old site's URL list, a PageSpeed API key…}
 
+{Out of scope for this audit, when the site has them: databases and server code, logged-in areas, payment flows, penetration testing, load testing. Name which ones apply and the kind of test each needs.}
+
 ## Your to-do list (needs your logins or devices)
 
 - [ ] {step} — {link}

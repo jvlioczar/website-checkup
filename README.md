@@ -26,6 +26,18 @@
 
 The full list, with priorities, pass conditions and official references for every item, is in [CHECKLIST.md](skills/website-check/CHECKLIST.md). Section 16 of it explains what was merged, updated and added compared with the classic launch checklists (no more IE9, CSS Lint or "Google Webmaster Tools").
 
+## What it does not check
+
+websitecheck audits the **public face of a site**: everything a visitor, a search engine or an AI crawler can reach without logging in. That covers simple sites, blogs, portfolios and landing pages completely, and the public pages of WordPress sites, shops and web apps too. It does **not** test what runs behind them:
+
+- **Databases and server code:** data integrity, queries, business logic, APIs, background jobs.
+- **Logged-in areas:** accounts, dashboards, member areas and admin panels. It only checks that they are not public and not indexed.
+- **Payments and checkout:** carts, payment gateways, order and refund flows.
+- **Penetration testing:** SQL injection, XSS, authentication flaws, rate limiting. It reads public signals only (HTTPS, headers, exposed files). Run a dedicated scanner such as [OWASP ZAP](https://www.zaproxy.org/), with authorisation, or hire a security review.
+- **Load and stress:** how the site behaves under heavy traffic. Use a tool such as [k6](https://grafana.com/oss/k6/).
+- **Server operations:** backups, restores, server hardening and monitoring. It lists them as questions for the owner.
+- **Very large sites in full:** the crawler checks 60 pages by default. Raise `--max-pages`, or treat the report as a sample.
+
 ## Install
 
 ### As a Claude Code plugin (recommended)

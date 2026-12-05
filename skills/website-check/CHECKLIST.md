@@ -16,6 +16,8 @@ Every check has an **ID**, a **priority**, **who runs it**, a **pass condition**
 | **P2** | Fix soon after launch |
 | **P3** | Nice to have |
 
+**Scope:** this checklist covers the public face of a site, what anyone can reach without logging in. It does not test databases, server code, APIs, logged-in areas, payment flows, penetration testing or load. Those need their own tools and reviews.
+
 The groups follow the order of work: content first, then code, search, sharing, people, speed, data, security, and finally the launch day and the days after it.
 
 ## Contents

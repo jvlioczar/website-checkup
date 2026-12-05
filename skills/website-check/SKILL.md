@@ -24,7 +24,8 @@ Files in this skill's folder:
 2. **Evidence or it did not happen.** Mark a check PASS only when a script result, a page you read, or a screenshot you looked at proves it. Script findings marked as heuristics (tracker timing, AI traces, placeholders, duplicate pages, unminified files) must be confirmed before they go in the report as failures. When you cannot verify something, say so and put it in the human list.
 3. **Never type passwords, never log in, never accept terms or cookies for the user, never submit a form without the user's go-ahead in this conversation.** Form tests on a live site send real messages to real people: ask first and say exactly what you will submit.
 4. **Do not change the site** unless the user asks you to fix things and you are working in the site's own code. An audit is read-only.
-5. **Write the report in the user's language.** Keep check IDs, so it can be read side by side with the checklist.
+5. **Stay in scope and say so.** You audit the public face of the site. You do not test databases, server code, APIs, logged-in areas, payment flows, security beyond public signals, or load. When the site has any of these (a shop, accounts, a web app, a CMS admin), say in the report's "Could not be checked" section that they were out of scope and what kind of test they need.
+6. **Write the report in the user's language.** Keep check IDs, so it can be read side by side with the checklist.
 
 ## Workflow
 
