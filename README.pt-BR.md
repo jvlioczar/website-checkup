@@ -1,0 +1,87 @@
+# websitecheck
+
+**Um agente de checagem de websites para o Claude Code.** Você passa uma URL e ele audita o site antes ou depois do lançamento com um checklist de 97 itens, roda um crawler e navegadores reais, revisa o conteúdo e entrega um relatório único, priorizado, com as correções, as referências e os passos que só você pode fazer (Search Console, Bing, Cloudflare).
+
+[English](README.md)
+
+## O que ele checa
+
+| # | Seção | Itens | Automático |
+|---|---|---|---|
+| 1 | Conteúdo e texto: placeholders, ortografia, checagem de fatos, autoria, páginas legais, rastros de ferramentas de IA | 10 | em parte |
+| 2 | Essenciais: favicon, ícones de dispositivo, página 404, estilo de impressão | 4 | sim |
+| 3 | Código: validação HTML/CSS, erros de JS, links quebrados, links rastreáveis, rotas com `#`, sem JavaScript | 8 | sim |
+| 4 | Rastreamento e indexação: SSR, robots.txt, sitemap, `noindex`, canônicas, redirecionamentos, soft 404, páginas órfãs, hreflang | 9 | sim |
+| 5 | SEO on-page e dados estruturados: títulos, descrições, H1, alt, Organization/LocalBusiness com `sameAs` | 6 | sim |
+| 6 | GEO (busca por IA): política de robôs de IA, `llms.txt`, conteúdo pronto para resposta, consistência da marca, Bing, elegibilidade para a IA do Google | 6 | em parte |
+| 7 | Compartilhamento: Open Graph, cards do X, imagens de compartilhamento, links sociais | 4 | em parte |
+| 8 | Acessibilidade (WCAG 2.2 AA): axe, landmarks, foco no teclado, contraste, formulários, alvos de toque | 7 | em parte |
+| 9 | Desempenho: LCP, INP, CLS, imagens, fontes, minificação, compressão, cache, PageSpeed | 9 | sim |
+| 10 | Analytics e consentimento: tags instaladas, pixels só após a primeira interação, banner de cookies | 5 | em parte |
+| 11 | Formulários e funcionalidades | 7 | em parte |
+| 12 | Responsivo e navegadores: 320–2560 px, Chromium, Firefox, WebKit, perfis de celular e tablet | 3 | sim |
+| 13 | Segurança: HTTPS, HSTS, cabeçalhos, `.git`/`.env` expostos, proteção do CMS | 6 | sim |
+| 14 | Dia do lançamento | 7 | sim |
+| 15 | Pós-lançamento: Search Console, sitemap, Inspeção de URL, Bing, Cloudflare Web Analytics | 6 | passo a passo |
+
+A lista completa, com prioridade, critério de aprovação e referências oficiais de cada item, está em [CHECKLIST.md](skills/website-check/CHECKLIST.md). A seção 16 explica o que foi unido, atualizado e acrescentado em relação aos checklists clássicos (sai IE9, CSS Lint e "Google Webmaster Tools").
+
+## Instalação
+
+### Como plugin do Claude Code (recomendado)
+
+```
+/plugin marketplace add jvlioczar/websitecheck
+/plugin install websitecheck@websitecheck
+```
+
+Depois é só pedir:
+
+```
+Checa https://exemplo.com.br — vai ao ar semana que vem.
+```
+
+ou chamar a skill direto: `/websitecheck:website-check https://exemplo.com.br`.
+
+### Clonando o repositório
+
+```bash
+git clone https://github.com/jvlioczar/websitecheck
+cd websitecheck
+claude
+```
+
+O `CLAUDE.md` faz o Claude seguir a skill quando você passar uma URL.
+
+### Só os scripts (sem agente)
+
+```bash
+python skills/website-check/scripts/sitecheck.py https://exemplo.com.br --external --w3c
+python skills/website-check/scripts/browsercheck.py https://exemplo.com.br --from reports/exemplo.com.br-<data>/sitecheck.json
+```
+
+## Requisitos
+
+- Python 3.9 ou mais novo. O `sitecheck.py` usa só a biblioteca padrão.
+- Para o `browsercheck.py`: `pip install playwright` e `python -m playwright install chromium firefox webkit`.
+- Opcional: uma [chave gratuita da API do PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started#APIKey) em `PSI_API_KEY`, para os Core Web Vitals de visitantes reais (a cota sem chave é compartilhada e costuma estar esgotada).
+
+## Como funciona
+
+1. **Escopo.** Descobre a fase (homologação ou no ar), o tipo de site, a lei de privacidade que se aplica e os seus interesses.
+2. **`sitecheck.py`** rastreia até 60 páginas (configurável) e verifica robots.txt, sitemap, códigos de status, redirecionamentos, metadados, dados estruturados, Open Graph, imagens, links, tags, cabeçalhos de segurança e arquivos expostos. Opcional: validadores do W3C, PageSpeed Insights, links externos.
+3. **`browsercheck.py`** abre as páginas em navegadores reais: nove larguras de 320 a 2560 px, erros no console, LCP e CLS de laboratório, quais rastreadores disparam antes de qualquer interação, a página sem JavaScript, a versão de impressão, o foco com a tecla Tab, o tamanho dos alvos de toque, as fontes, imagens grandes demais, uma varredura de acessibilidade com axe-core, e uma passada em Chromium, Firefox e WebKit com perfis de celular e tablet. Salva capturas de tela e PDFs de impressão.
+4. **Julgamento.** O agente olha as capturas e revisa o conteúdo com o agente `content-reviewer`: ortografia em todos os idiomas, checagem de fatos com fontes, autoria, títulos, textos alternativos, texto dos links, prontidão para busca por IA.
+5. **Passos seus.** Lista o que precisa do seu login ou dos seus aparelhos, com o caminho exato ([HUMAN_STEPS.md](skills/website-check/HUMAN_STEPS.md)).
+6. **Relatório.** `reports/<host>-<data>/REPORT.md`: um veredito, as correções de P0 a P3 com referências, o que passou, o que não deu para checar, sua lista de tarefas, as medições, e até cinco skills do [skills.sh](https://www.skills.sh) recomendadas conforme o site e os seus interesses ([RECOMMENDATIONS.md](skills/website-check/RECOMMENDATIONS.md)).
+
+## Segurança
+
+- Audite só sites seus ou que você tem permissão para testar. O crawler faz uma requisição por vez, com pausa curta, e procura arquivos expostos como `/.git/HEAD` e `/.env`.
+- O agente nunca faz login, nunca digita senha, nunca aceita banners de cookies ou termos e nunca envia formulários sem o seu aval.
+- Ele não altera o site, a não ser que você peça correções no código do próprio site.
+- O `browsercheck.py` carrega o axe-core do cdnjs na página testada; use `--no-axe` para pular.
+
+## Licença
+
+[MIT](LICENSE)

@@ -1,0 +1,12 @@
+{
+  "name": "websitecheck",
+  "version": "1.0.0",
+  "description": "Website pre-launch and post-launch audit agent: a 97-item checklist with references, a crawler and a Playwright browser check, a content reviewer, a prioritised report and a Search Console hand-off.",
+  "author": {
+    "name": "jvlioczar"
+  },
+  "homepage": "https://github.com/jvlioczar/websitecheck",
+  "repository": "https://github.com/jvlioczar/websitecheck",
+  "license": "MIT",
+  "keywords": ["website", "audit", "seo", "geo", "accessibility", "core-web-vitals", "launch", "checklist", "qa"]
+}

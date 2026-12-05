@@ -1,0 +1,14 @@
+{
+  "name": "websitecheck",
+  "owner": {
+    "name": "jvlioczar"
+  },
+  "plugins": [
+    {
+      "name": "websitecheck",
+      "source": "./",
+      "description": "Website pre-launch and post-launch audit agent with checklist, crawler, browser checks and report.",
+      "version": "1.0.0"
+    }
+  ]
+}
