@@ -8,5 +8,17 @@
   "homepage": "https://github.com/jvlioczar/websitecheck",
   "repository": "https://github.com/jvlioczar/websitecheck",
   "license": "MIT",
-  "keywords": ["website", "audit", "seo", "geo", "accessibility", "core-web-vitals", "launch", "checklist", "qa"]
+  "keywords": [
+    "website",
+    "audit",
+    "seo",
+    "geo",
+    "accessibility",
+    "core-web-vitals",
+    "launch",
+    "checklist",
+    "qa"
+  ],
+  "documentationUrl": "https://github.com/jvlioczar/websitecheck#readme",
+  "supportUrl": "https://github.com/jvlioczar/websitecheck/issues"
 }

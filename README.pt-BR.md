@@ -82,6 +82,22 @@ python skills/website-check/scripts/browsercheck.py https://exemplo.com.br --fro
 - Ele não altera o site, a não ser que você peça correções no código do próprio site.
 - O `browsercheck.py` carrega o axe-core do cdnjs na página testada; use `--no-axe` para pular.
 
+## Acesso à rede e dados
+
+Tudo o que o plugin executa é Python e Markdown legível neste repositório. Nada é minificado, e nada é enviado a lugar algum além dos serviços abaixo.
+
+| Quando | Destino | O que é enviado |
+|---|---|---|
+| Sempre | O site que você pede para checar | Requisições HTTP comuns (páginas, robots.txt, sitemap, arquivos, e algumas sondagens como `/.git/HEAD` e `/.env` para detectar arquivos expostos) |
+| `--external` | Os sites externos linkados nas páginas | Uma requisição HEAD ou GET por link |
+| `--w3c` | `validator.w3.org`, `jigsaw.w3.org` | As URLs das páginas validadas |
+| `--psi` | `www.googleapis.com` (API do PageSpeed Insights) | A URL da página e a sua `PSI_API_KEY`, se houver |
+| `browsercheck.py` | `cdnjs.cloudflare.com` | Baixa o axe-core 4.10.2 para dentro da página testada (pule com `--no-axe`) |
+| Revisão de conteúdo | Busca na web e as fontes citadas | Pesquisas sobre as afirmações do site |
+| Recomendações | `www.skills.sh` | Acesso às páginas das skills sugeridas |
+
+Relatórios, capturas de tela e PDFs ficam só na pasta `reports/` do seu computador. O plugin não coleta dados pessoais, não guarda nada remotamente, não tem telemetria, não altera configurações do Claude Code e não instala nada por conta própria.
+
 ## Licença
 
 [MIT](LICENSE)

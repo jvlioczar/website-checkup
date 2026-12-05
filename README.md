@@ -82,6 +82,22 @@ python skills/website-check/scripts/browsercheck.py https://example.com --from r
 - It does not change the site unless you ask it to fix things in the site's code.
 - `browsercheck.py` loads axe-core from cdnjs into the page under test; use `--no-axe` to skip it.
 
+## Network activity and data
+
+Everything the plugin runs is readable Python and Markdown in this repository. Nothing is minified, and nothing is sent anywhere except the services listed here.
+
+| When | Destination | What is sent |
+|---|---|---|
+| Always | The website you ask it to check | Ordinary HTTP requests (pages, robots.txt, sitemap, assets, a few probes such as `/.git/HEAD` and `/.env` to detect exposed files) |
+| `--external` | The external sites that page links to | One HEAD or GET request per link |
+| `--w3c` | `validator.w3.org`, `jigsaw.w3.org` | The URLs of the pages being validated |
+| `--psi` | `www.googleapis.com` (PageSpeed Insights API) | The page URL, and your `PSI_API_KEY` if set |
+| `browsercheck.py` | `cdnjs.cloudflare.com` | Downloads axe-core 4.10.2 into the page under test (skip with `--no-axe`) |
+| Content review | Web search and the sources it cites | Search queries about the claims on the site |
+| Recommendations | `www.skills.sh` | Requests for the skill pages it suggests |
+
+Reports, screenshots and PDFs are written only to `reports/` on your machine. The plugin collects no personal data, stores nothing remotely, has no telemetry, does not change Claude Code settings, and installs nothing on its own.
+
 ## Repository layout
 
 ```
