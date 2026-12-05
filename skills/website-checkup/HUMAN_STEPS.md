@@ -19,7 +19,7 @@ Send one test message through each form, with "TEST" in the name. Confirm it arr
 
 ### Tags (ANL-05)
 - GA4 and Google Ads: [Tag Assistant](https://tagassistant.google.com/) › Add domain › browse the site › check each tag fires once.
-- Meta Pixel: install [Meta Pixel Helper](https://developers.facebook.com/documentation/meta-pixel/support/meta-ads-data-advisor) in Chrome and browse the site.
+- Meta Pixel: install Meta's Chrome extension ([Meta Ads Data Advisor, formerly Pixel Helper](https://developers.facebook.com/documentation/meta-pixel/support/meta-ads-data-advisor)) and browse the site.
 - Clarity: open your project › Recordings or Live, and check your visit appears.
 - GA4: Reports › Realtime, and Admin › DebugView.
 
@@ -81,7 +81,14 @@ Guide: [URL Inspection tool](https://support.google.com/webmasters/answer/901228
 
 Guide: [Cloudflare Web Analytics: get started](https://developers.cloudflare.com/web-analytics/get-started/)
 
-### 6. Watch the first weeks (PST-06)
+### 6. Google's AI features (GEO-06)
+1. Make sure the key pages are indexed (step 3). A page that is not indexed cannot appear in AI Overviews or AI Mode.
+2. If the report lists `nosnippet`, `max-snippet:0` or `data-nosnippet`, decide whether that is intended: these keep the page, or that part of it, out of Google's AI features.
+3. Follow Google's guide to confirm the site is included in generative AI features, and watch the generative AI performance data in Search Console once it appears.
+
+Guide: [Optimizing for generative AI features on Google Search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
+
+### 7. Watch the first weeks (PST-06)
 - After 3–14 days: Search Console › **Pages** (why pages are not indexed), **Core Web Vitals**, **Enhancements**.
 - Search Google for `site:example.com`.
 - Set up uptime and certificate-expiry alerts (for example [UptimeRobot](https://uptimerobot.com/) or your host's monitoring).

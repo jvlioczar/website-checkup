@@ -34,9 +34,8 @@ import time
 import zlib
 from collections import defaultdict, deque
 from html.parser import HTMLParser
-from urllib import robotparser
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urldefrag, urljoin, urlparse
+from urllib.parse import quote, unquote, urldefrag, urljoin, urlparse
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 import xml.etree.ElementTree as ET
 
@@ -154,6 +153,9 @@ _OPENER_INSECURE = build_opener(_NoRedirect, HTTPSHandler(context=_CTX_INSECURE)
 INSECURE_HOSTS: set[str] = set()
 DELAY = 0.25
 TIMEOUT = 20
+# Set in main(): redirects that leave the checked site are only followed with --external.
+SITE_HOST = None
+EXTERNAL_OK = False
 _last_request = 0.0
 
 
@@ -263,6 +265,12 @@ def fetch(url, method="GET", headers=None, max_hops=10, max_bytes=6_000_000) -> 
             if any(nxt == c for c, _ in chain):
                 r.error = "redirect loop"
                 r.chain = chain + [(nxt, 0)]
+                return r
+            if (SITE_HOST and not EXTERNAL_OK and same_site(url, SITE_HOST)
+                    and not same_site(nxt, SITE_HOST)):
+                r.error = f"redirects to another host ({urlparse(nxt).hostname}); not followed without --external"
+                r.chain = chain
+                r.url = current
                 return r
             current = nxt
             continue
@@ -506,6 +514,43 @@ def normalize(url):
     return p._replace(scheme=p.scheme.lower(), netloc=p.netloc.lower(), path=path, params="").geturl()
 
 
+def robots_allowed(txt, agent, url):
+    """Google-style robots.txt matching (RFC 9309): the group whose user-agent equals the
+    crawler's token (else '*'), '*' and '$' wildcards, longest rule wins, allow wins ties."""
+    groups, cur, in_rules = [], None, False
+    for raw in txt.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        key, val = (x.strip() for x in line.split(":", 1))
+        key = key.lower()
+        if key == "user-agent":
+            if cur is None or in_rules:
+                cur = {"agents": [], "rules": []}
+                groups.append(cur)
+                in_rules = False
+            cur["agents"].append(val.lower())
+        elif key in ("allow", "disallow") and cur is not None:
+            in_rules = True
+            if val:
+                cur["rules"].append((key == "allow", val))
+    token = agent.lower()
+    rules = [r for g in groups if token in g["agents"] for r in g["rules"]]
+    if not any(token in g["agents"] for g in groups):
+        rules = [r for g in groups if "*" in g["agents"] for r in g["rules"]]
+    pu = urlparse(url)
+    path = (pu.path or "/") + (("?" + pu.query) if pu.query else "")
+    best_len, allowed = -1, True
+    for allow, pat in rules:
+        anchored = pat.endswith("$")
+        body = pat[:-1] if anchored else pat
+        rx = "".join(".*" if ch == "*" else re.escape(ch) for ch in body) + ("$" if anchored else "")
+        if re.match(rx, path) or re.match(rx, unquote(path)):
+            if len(pat) > best_len or (len(pat) == best_len and allow):
+                best_len, allowed = len(pat), allow
+    return allowed
+
+
 def same_site(url, base_host):
     return norm_host(urlparse(url).hostname) == norm_host(base_host)
 
@@ -583,10 +628,9 @@ BUSINESS_TYPES = re.compile(r"(Organization|LocalBusiness|Corporation|Store|Rest
 
 PLACEHOLDERS = [
     (r"lorem ipsum|dolor sit amet|consectetur adipiscing", "lorem ipsum text"),
-    (r"\bTODO\b|\bFIXME\b|\bTBD\b|\bXXX\b", "TODO/FIXME/TBD marker"),
-    (r"\byour (company|business|brand) name\b|\bcompany name\b|\byour name here\b|\bnome da empresa\b|\bsua empresa\b",
-     "template company name"),
-    (r"\binsert (text|image|content)\b|\btexto aqui\b|\badd your\b|\bplaceholder\b", "placeholder wording"),
+    (r"(?-i:\bTODO\b|\bFIXME\b|\bTBD\b|\bXXX\b)", "TODO/FIXME/TBD marker"),
+    (r"\byour (company|business|brand) name\b|\byour name here\b|\bnome da sua empresa\b", "template company name"),
+    (r"\binsert (text|image|content) here\b|\byour text here\b|\b(insira|digite) (o|seu) texto aqui\b", "placeholder wording"),
     (r"\(555\) ?\d{3}|\b555-\d{4}\b|\b123[- .]456[- .]7890\b|\(00\) 0000", "dummy phone number"),
 ]
 PLACEHOLDER_URLS = re.compile(r"(?:^|[/@.])example\.(com|org|net)\b|yourdomain|seudominio", re.I)
@@ -667,7 +711,7 @@ class Auditor:
         self.resources: dict[str, set[str]] = defaultdict(set)    # resource url -> pages
         self.external: dict[str, set[str]] = defaultdict(set)
         self.sitemap_urls: list[str] = []
-        self.robots: robotparser.RobotFileParser | None = None
+        self.robots: str | None = None
         self.robots_txt = ""
         self.crawl_capped = False
         self.wp = False
@@ -825,11 +869,9 @@ class Auditor:
             return
         txt = resp.text()
         self.robots_txt = txt
-        rp = robotparser.RobotFileParser()
-        rp.parse(txt.splitlines())
-        self.robots = rp
+        self.robots = txt
         home = self.start
-        if not rp.can_fetch("Googlebot", home):
+        if not robots_allowed(txt, "Googlebot", home):
             if self.pre:
                 r.add("IDX-02", "INFO", "robots.txt blocks Googlebot from the home page (expected on staging; remove at launch, LCH-01).", url)
             else:
@@ -838,7 +880,7 @@ class Auditor:
             r.add("IDX-02", "PASS", "robots.txt allows Googlebot to crawl the home page.")
         blocked_assets = [u for u in list(self.resources)[:200]
                           if re.search(r"\.(css|js|mjs|woff2?|png|jpe?g|webp|svg)$", urlparse(u).path, re.I)
-                          and not rp.can_fetch("Googlebot", u)]
+                          and not robots_allowed(txt, "Googlebot", u)]
         if blocked_assets:
             r.add("IDX-02", "FAIL", f"robots.txt blocks {len(blocked_assets)} CSS/JS/image files Google needs to render, e.g. {blocked_assets[0]}", url)
         sitemaps = re.findall(r"(?im)^\s*sitemap:\s*(\S+)", txt)
@@ -854,7 +896,7 @@ class Auditor:
         policy = {}
         for kind, bots in AI_BOTS.items():
             for bot in bots:
-                policy[bot] = "allowed" if rp.can_fetch(bot, home) else "blocked"
+                policy[bot] = "allowed" if robots_allowed(txt, bot, home) else "blocked"
         self.r.data["ai_bot_policy"] = policy
         blocked_search = [b for b in AI_BOTS["search/answer"] if policy[b] == "blocked"]
         mentioned = [b for b in policy if re.search(rf"(?im)^\s*user-agent:\s*{re.escape(b)}\s*$", txt)]
@@ -874,6 +916,9 @@ class Auditor:
         todo = list(candidates)
         while todo and checked < 25:
             sm = todo.pop(0)
+            if not same_site(sm, self.host) and not EXTERNAL_OK:
+                r.add("IDX-03", "INFO", f"Sitemap on another host not fetched (run with --external to include it): {sm}")
+                continue
             checked += 1
             resp = fetch(sm)
             if resp.status != 200:
@@ -893,12 +938,13 @@ class Auditor:
                 continue
             found = True
             tag = root.tag.split("}")[-1]
-            locs = [el.text.strip() for el in root.iter() if el.tag.split("}")[-1] == "loc" and el.text]
+            child = "{*}sitemap/{*}loc" if tag == "sitemapindex" else "{*}url/{*}loc"
+            locs = [el.text.strip() for el in root.findall(child) if el.text and el.text.strip()]
             if tag == "sitemapindex":
                 todo.extend(locs)
                 r.add("IDX-03", "PASS", f"Sitemap index with {len(locs)} child sitemaps.", sm)
             else:
-                lastmods = [el for el in root.iter() if el.tag.split("}")[-1] == "lastmod"]
+                lastmods = root.findall("{*}url/{*}lastmod")
                 urls.extend(locs)
                 r.add("IDX-03", "PASS", f"Sitemap with {len(locs)} URLs" + ("" if lastmods else " (no lastmod dates)") + ".", sm)
         if not found:
@@ -918,7 +964,7 @@ class Auditor:
         sample = [u for u in self.sitemap_urls if same_site(u, self.host)][: self.args.max_sitemap_check]
         bad = []
         for u in sample:
-            resp = self.status_cache.get(u) or fetch(u, method="HEAD")
+            resp = self.status_cache.get(u) or head_or_get(u)
             self.status_cache.setdefault(u, resp)
             if resp.status != 200 or len(resp.chain) > 1:
                 bad.append(f"{u} ({' → '.join(str(s) for _, s in resp.chain) or resp.error})")
@@ -971,10 +1017,10 @@ class Auditor:
                     self.r.add("ESS-03", "PASS", f"Custom 404 page with title '{page.p.title.strip()[:60]}' and a link home.")
                 else:
                     self.r.add("ESS-03", "WARN", "404 page exists but has no link back to the home page or no title.", url)
+        elif s in (301, 302, 303, 307, 308) or len(resp.chain) > 1:
+            self.r.add("IDX-07", "WARN", f"Missing pages redirect ({' → '.join(f'{c}' for _, c in resp.chain)}) instead of answering 404; Google treats this as a soft 404.", url)
         elif s == 200:
             self.r.add("IDX-07", "FAIL", "A URL that does not exist answers 200 (soft 404).", url)
-        elif s in (301, 302, 303, 307, 308) or len(resp.chain) > 1:
-            self.r.add("IDX-07", "WARN", f"Missing pages redirect ({' → '.join(f'{s}' for _, s in resp.chain)}) instead of answering 404; Google treats this as a soft 404.", url)
         else:
             self.r.add("IDX-07", "WARN", f"Missing pages answer {s or resp.error}.", url)
 
@@ -1098,7 +1144,8 @@ class Auditor:
             for s in pg.p.scripts:
                 src = s.get("src")
                 if src and same_site(urljoin(pg.url, src), self.host):
-                    u = urljoin(pg.url, src) + ".map"
+                    su = urlparse(urljoin(pg.url, src))
+                    u = su._replace(path=su.path + ".map", query="", fragment="").geturl()
                     if u not in maps and fetch_once(u, method="HEAD").status == 200:
                         maps.append(u)
         if maps:
@@ -1197,9 +1244,9 @@ class Auditor:
                 r.add("SEO-01", "FAIL", "Missing <title>.", url)
             else:
                 titles[title.lower()].append(url)
-                if len(title) < 15 or title.lower() in ("home", "index", "untitled", "página inicial", "inicio", "início", "document", "react app", "vite app"):
+                if len(title) < 25 or title.lower() in ("home", "index", "untitled", "página inicial", "inicio", "início", "document", "react app", "vite app"):
                     r.add("SEO-01", "WARN", f"Title is too short or generic: '{title}'.", url)
-                elif len(title) > 65:
+                elif len(title) > 60:
                     r.add("SEO-01", "WARN", f"Title has {len(title)} characters and may be cut off: '{title[:80]}'.", url)
             # SEO-02
             desc = (pg.meta("description") or "").strip()
@@ -1207,7 +1254,7 @@ class Auditor:
                 r.add("SEO-02", "WARN", "No meta description.", url)
             else:
                 descs[desc.lower()].append(url)
-                if len(desc) < 50 or len(desc) > 170:
+                if len(desc) < 70 or len(desc) > 160:
                     r.add("SEO-02", "WARN", f"Meta description has {len(desc)} characters (aim for about 70–160).", url)
             # SEO-03
             h1s = [t for lvl, t in p.headings if lvl == 1]
@@ -1497,6 +1544,9 @@ class Auditor:
                 r.add("IDX-09", "PASS", f"hreflang sets complete on {len(hreflang_map)} pages.")
         # OG image check
         for img, page_url in list(og_images.items())[:5]:
+            if not same_site(img, self.host) and not EXTERNAL_OK:
+                r.add("SOC-01", "INFO", f"og:image is on another host and was not downloaded (run with --external to check it): {img}", page_url)
+                continue
             resp = fetch(img, max_bytes=600_000)
             if resp.status != 200:
                 r.add("SOC-01", "FAIL", f"og:image does not load ({resp.status or resp.error}): {img}", page_url)
@@ -1516,15 +1566,15 @@ class Auditor:
         home = self.pages.get(self.start)
         if not home:
             return
-        icons = home.link_rel("icon") + [l for l in home.p.links if l.get("rel", "").lower() == "shortcut icon"]
-        ico = fetch_once(self.origin + "/favicon.ico", method="HEAD")
+        icons = list({l.get("href", ""): l for l in home.link_rel("icon")}.values())
+        ico = head_or_get(self.origin + "/favicon.ico")
         if not icons and ico.status != 200:
             self.r.add("ESS-01", "FAIL", "No <link rel=\"icon\"> and no /favicon.ico.")
         else:
             detail = []
             for l in icons:
                 u = urljoin(self.start, l.get("href", ""))
-                st = fetch_once(u, method="HEAD").status
+                st = head_or_get(u).status
                 detail.append(f"{l.get('href')} ({l.get('type') or ''} {l.get('sizes') or ''} → {st})".replace("  ", " "))
                 if st != 200:
                     self.r.add("ESS-01", "FAIL", f"Favicon does not load: {u} ({st})")
@@ -1534,7 +1584,7 @@ class Auditor:
                        ("Icons: " + "; ".join(detail) if detail else "Only /favicon.ico") +
                        f". /favicon.ico → {ico.status}." + ("" if has_big else " Add an SVG or a 48×48+ PNG for sharp, retina-ready icons."))
         ati = home.link_rel("apple-touch-icon")
-        if not ati and fetch_once(self.origin + "/apple-touch-icon.png", method="HEAD").status != 200:
+        if not ati and head_or_get(self.origin + "/apple-touch-icon.png").status != 200:
             self.r.add("ESS-02", "WARN", "No apple-touch-icon (180×180 PNG).")
         man = home.link_rel("manifest")
         if not man:
@@ -1646,10 +1696,11 @@ class Auditor:
             bad_ext = []
             for ext, srcs in list(self.external.items())[: self.args.max_external]:
                 resp = head_or_get(ext)
-                if resp.status in (404, 410) or resp.status >= 500 or (resp.status == 0 and "timeout" not in (resp.error or "")):
-                    bad_ext.append((ext, resp.status or resp.error, srcs))
-                elif resp.status in (401, 403, 429, 999):
+                # 999 (LinkedIn), 401/403 and 429 mean "bots not welcome", not "broken"
+                if resp.status in (401, 403, 429, 999):
                     r.add("MKP-04", "INFO", f"External link could not be verified automatically ({resp.status}): {ext}")
+                elif resp.status in (404, 410) or resp.status >= 500 or (resp.status == 0 and "timeout" not in (resp.error or "")):
+                    bad_ext.append((ext, resp.status or resp.error, srcs))
             for t, s, srcs in bad_ext:
                 r.add("MKP-04", "FAIL", f"Broken external link → {t} ({s}); on {', '.join(list(srcs)[:3])}")
         else:
@@ -1708,7 +1759,11 @@ class Auditor:
                         self.r.data["pagespeed"] = results
                         return
                     continue
-                d = json.loads(resp.text())
+                try:
+                    d = json.loads(resp.text())
+                except ValueError:
+                    self.r.add("PERF-09", "WARN", f"PageSpeed Insights returned an unreadable answer ({strategy}).", url)
+                    continue
                 lh = d.get("lighthouseResult", {})
                 cats = {k: round((v.get("score") or 0) * 100) for k, v in lh.get("categories", {}).items()}
                 audits = lh.get("audits", {})
@@ -1732,20 +1787,21 @@ class Auditor:
                 lcp = audits.get("largest-contentful-paint", {}).get("numericValue")
                 cls = audits.get("cumulative-layout-shift", {}).get("numericValue")
                 tbt = audits.get("total-blocking-time", {}).get("numericValue")
+                src = ", whole-origin data: this page has too few visits of its own" if field.get("origin_fallback") else ""
                 if field.get("LCP_ms"):
                     v = field["LCP_ms"]
-                    self.r.add("PERF-01", "PASS" if v <= 2500 else "WARN" if v <= 4000 else "FAIL", f"Field LCP ({strategy}, p75): {v/1000:.2f}s", url)
+                    self.r.add("PERF-01", "PASS" if v <= 2500 else "WARN" if v <= 4000 else "FAIL", f"Field LCP ({strategy}, p75{src}): {v/1000:.2f}s", url)
                 elif lcp:
                     self.r.add("PERF-01", "PASS" if lcp <= 2500 else "WARN" if lcp <= 4000 else "FAIL", f"Lab LCP ({strategy}): {lcp/1000:.2f}s", url)
                 if field.get("INP_ms"):
                     v = field["INP_ms"]
-                    self.r.add("PERF-02", "PASS" if v <= 200 else "WARN" if v <= 500 else "FAIL", f"Field INP ({strategy}, p75): {v} ms", url)
+                    self.r.add("PERF-02", "PASS" if v <= 200 else "WARN" if v <= 500 else "FAIL", f"Field INP ({strategy}, p75{src}): {v} ms", url)
                 elif tbt is not None:
                     self.r.add("PERF-02", "PASS" if tbt <= 200 else "WARN" if tbt <= 600 else "FAIL",
                                f"No field INP yet; lab Total Blocking Time ({strategy}) is {tbt:.0f} ms as a proxy.", url)
                 if field.get("CLS") is not None:
                     v = field["CLS"]
-                    self.r.add("PERF-03", "PASS" if v <= 0.1 else "WARN" if v <= 0.25 else "FAIL", f"Field CLS ({strategy}, p75): {v:.2f}", url)
+                    self.r.add("PERF-03", "PASS" if v <= 0.1 else "WARN" if v <= 0.25 else "FAIL", f"Field CLS ({strategy}, p75{src}): {v:.2f}", url)
                 elif cls is not None:
                     self.r.add("PERF-03", "PASS" if cls <= 0.1 else "WARN" if cls <= 0.25 else "FAIL", f"Lab CLS ({strategy}): {cls:.3f}", url)
                 # Failed Lighthouse audits worth listing
@@ -1796,6 +1852,13 @@ class Auditor:
         started = time.time()
         if not self.crawl():
             return self.r
+        if not self.pages:
+            home = self.status_cache.get(self.start)
+            why = (home.error or f"{home.status} {home.ctype or ''}".strip()) if home else "no answer"
+            self.r.add("MKP-04", "FAIL", f"No HTML page could be crawled; the home page answered: {why}. "
+                       "Check the URL (or run on the final address) and try again.", self.start)
+            self._finish(started)
+            return self.r
         self._progress("Checking site-level files…")
         self.check_https_and_hosts()
         self.check_robots()
@@ -1816,13 +1879,16 @@ class Auditor:
         if self.args.w3c:
             self._progress("Running W3C validators…")
             self.run_w3c()
+        self._finish(started)
+        return self.r
+
+    def _finish(self, started):
         self.r.data.update({
             "url": self.start, "phase": self.args.phase, "pages_crawled": len(self.pages),
             "pages": list(self.pages), "sitemap_urls": len(self.sitemap_urls), "wordpress": self.wp,
             "duration_s": round(time.time() - started, 1), "date": str(TODAY), "version": VERSION,
             "forms": [u for u, p in self.pages.items() if p.p.forms],
         })
-        return self.r
 
 
 # --------------------------------------------------------------------------
@@ -1901,9 +1967,10 @@ def main():
     args = ap.parse_args()
     if args.all:
         args.external = args.psi = args.w3c = True
-    global DELAY, TIMEOUT
+    global DELAY, TIMEOUT, SITE_HOST, EXTERNAL_OK
     DELAY, TIMEOUT = args.delay, args.timeout
     aud = Auditor(args.url, args)
+    SITE_HOST, EXTERNAL_OK = aud.host, args.external
     rep = aud.run()
     host = urlparse(aud.start).hostname or "site"
     out = args.out or os.path.join("reports", f"{host}-{TODAY}")

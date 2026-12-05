@@ -5,7 +5,7 @@ Every check has an **ID**, a **priority**, **who runs it**, a **pass condition**
 | Icon | Who runs the check |
 |---|---|
 | 🤖 | `scripts/sitecheck.py` (crawler, no browser) |
-| 🌐 | `scripts/browsercheck.py` (real browsers via Playwright) |
+| 🌐 | A real browser: `scripts/browsercheck.py` (Playwright), or the agent's own browser when the script cannot run |
 | 🧭 | The agent itself: reading pages, using the browser, searching the web |
 | 👤 | A human: needs a login, a real device, or a business decision |
 
@@ -247,7 +247,7 @@ The groups follow the order of work: content first, then code, search, sharing, 
 ### SEO-01 · Unique, descriptive titles
 **P0** · 🤖
 - **Why:** the `<title>` is one of the main sources for the title Google shows in results.
-- **Check:** every page has a `<title>` that describes that page, starts with the specific topic and ends with the brand. Guideline: roughly 30–60 characters, so it is not cut off.
+- **Check:** every page has a `<title>` that describes that page, starts with the specific topic and ends with the brand. Guideline: roughly 25–60 characters, so it is not cut off.
 - **Pass:** no missing, empty, generic ("Home", "Untitled") or duplicate titles.
 - **Refs:** [Google: Influencing title links](https://developers.google.com/search/docs/appearance/title-link)
 
@@ -383,9 +383,9 @@ Target: **WCAG 2.2 level AA**, the level most laws reference.
 
 ### A11Y-05 · Colour contrast
 **P1** · 🌐 👤
-- **Check:** body text at least 4.5:1; large text (24 px, or 18.66 px bold) and UI components such as borders and icons at least 3:1. Check text over images and every hover/focus state.
+- **Check:** body text at least 4.5:1; large text (24 px, or 18.66 px bold) at least 3:1. Input borders, icons that carry meaning and focus indicators also need 3:1 against what is next to them. Check text over images and every hover/focus state.
 - **Pass:** every combination meets the ratio.
-- **Refs:** [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) · [WCAG 1.4.3 Contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- **Refs:** [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) · [WCAG 1.4.3 Contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [WCAG 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 
 ### A11Y-06 · Accessible forms
 **P0** · 🤖 🧭
@@ -395,9 +395,9 @@ Target: **WCAG 2.2 level AA**, the level most laws reference.
 
 ### A11Y-07 · Zoom, reflow, motion and media
 **P2** · 🌐 👤
-- **Check:** at 200% zoom and at 320 px width nothing is cut off and there is no horizontal scrolling; touch targets are at least 24×24 px; animations respect `prefers-reduced-motion`; videos have captions; no audio plays on its own.
+- **Check:** at 200% zoom and at 320 px width nothing is cut off and there is no horizontal scrolling; touch targets are at least 24×24 px (or have enough space around them; inline links in text are exempt); text stays readable when users increase line, letter and word spacing; animations respect `prefers-reduced-motion`; videos have captions; no audio plays on its own.
 - **Pass:** all of the above hold.
-- **Refs:** [WCAG 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) · [WCAG 2.5.8 Target Size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) · [MDN: prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
+- **Refs:** [WCAG 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) · [WCAG 2.5.8 Target Size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) · [WCAG 1.4.12 Text Spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) · [MDN: prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
 
 ---
 
@@ -418,7 +418,7 @@ Google measures Core Web Vitals at the 75th percentile of real visits, on mobile
 
 ### PERF-02 · INP under 200 ms
 **P1** · 🤖 👤
-- **Check:** field data from PageSpeed Insights or the Search Console report. Lab tools cannot measure INP, so look at Total Blocking Time as a proxy: break up long JavaScript tasks and remove unused scripts.
+- **Check:** field data from PageSpeed Insights or the Search Console report. Page-load lab tests such as Lighthouse cannot measure INP, because nobody clicks during them, so look at Total Blocking Time as a proxy: break up long JavaScript tasks and remove unused scripts.
 - **Refs:** [web.dev: Optimize INP](https://web.dev/articles/optimize-inp)
 
 ### PERF-03 · CLS under 0.1
@@ -470,8 +470,8 @@ Google measures Core Web Vitals at the 75th percentile of real visits, on mobile
 
 ### ANL-02 · Tracking pixels load after the first interaction and after consent
 **P1** · 🤖 🌐
-- **Why:** Google Ads, Meta Pixel, GA4 and Clarity scripts are heavy. Loading them only after the first scroll, tap, click or key press protects LCP and INP. Where privacy law requires consent (EU/UK, and Brazil's LGPD for non-essential cookies), they must also wait for consent.
-- **Check:** load the page and do nothing: no request to `googletagmanager.com`, `google-analytics.com`, `googleadservices.com`, `connect.facebook.net` or `clarity.ms` should appear. Then interact (and accept consent where shown): the tags load once.
+- **Why:** Google Ads, Meta Pixel, GA4 and Clarity scripts are heavy. Loading them only after the first scroll, tap, click or key press protects LCP and INP. Where privacy law requires consent (for example in the EU and UK, and in Brazil, where the data protection authority (ANPD) treats consent as the usual legal basis for non-essential cookies), they must also wait for consent.
+- **Check:** load the page and do nothing: no request to `googletagmanager.com`, `google-analytics.com`, `googleadservices.com`, `connect.facebook.net` or `clarity.ms` should appear. Then interact: the tags load once. If a consent banner appears, the agent asks the owner before accepting it, or the owner accepts it during their own check.
 - **Trade-off:** visitors who leave without interacting are not counted. If exact visit counts matter, keep a light cookieless counter (such as Cloudflare Web Analytics) loading normally.
 - **Refs:** [Google Consent Mode v2](https://developers.google.com/tag-platform/security/guides/consent) · [Meta Pixel](https://developers.facebook.com/documentation/meta-pixel)
 
@@ -488,8 +488,8 @@ Google measures Core Web Vitals at the 75th percentile of real visits, on mobile
 
 ### ANL-05 · Tags verified with each vendor's tool
 **P2** · 👤
-- **Check:** Google Tag Assistant for GA4 and Google Ads; Meta Pixel Helper; Clarity's live view; GA4 DebugView.
-- **Refs:** [Tag Assistant](https://tagassistant.google.com/) · [Meta Pixel Helper](https://developers.facebook.com/documentation/meta-pixel/support/meta-ads-data-advisor)
+- **Check:** Google Tag Assistant for GA4 and Google Ads; Meta's Chrome extension (Meta Pixel Helper, now part of Meta Ads Data Advisor); Clarity's live view; GA4 DebugView.
+- **Refs:** [Tag Assistant](https://tagassistant.google.com/) · [Meta Ads Data Advisor (Pixel Helper)](https://developers.facebook.com/documentation/meta-pixel/support/meta-ads-data-advisor)
 
 ---
 
@@ -564,7 +564,7 @@ Test forms on staging, or with clearly marked test data on the live site, and ne
 - **Refs:** [Mozilla HTTP Observatory](https://developer.mozilla.org/en-US/observatory) · [securityheaders.com](https://securityheaders.com/)
 
 ### SEC-03 · Private areas locked down
-**P0** · 🤖 👤
+**P0** · 🧭 👤
 - **Check:** admin, staging, members-only and draft areas require a login and send `noindex`. `robots.txt` alone does not hide them: it is public and lists the paths.
 - **Pass:** private URLs are not reachable without a login and do not appear in search results.
 
@@ -577,7 +577,7 @@ Test forms on staging, or with clearly marked test data on the live site, and ne
 **P0** · 🤖
 - **Check:** `/.git/`, `/.env`, backup files (`.zip`, `.sql`, `.bak`), directory listings and source maps are not public; no API keys or secrets in front-end JavaScript.
 - **Pass:** all return 403/404 and no secrets are in the served code.
-- **Refs:** [OWASP: Security misconfiguration](https://top10.owasp.org/A05_2021-Security_Misconfiguration/)
+- **Refs:** [OWASP Top 10:2025 A02 Security Misconfiguration](https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/)
 
 ### SEC-06 · Updates and backups
 **P1** · 👤
@@ -658,6 +658,8 @@ These steps need the owner's logins. The agent prepares the exact steps and link
 
 ## 16. What changed from the original list
 
+This checklist started from a launch checklist in common use by web teams, with items in English and Portuguese, many repeated across sections. This section shows where each of those items went, so nothing from it was lost.
+
 **Merged duplicates** (one check now covers each):
 
 | Original items | Now |
@@ -671,14 +673,14 @@ These steps need the owner's logins. The agent prepares the exact steps and link
 | "H1s" + "Semantic headings and structure" | SEO-03 |
 | "Alt text" (SEO) + "Images use ALT text" (accessibility) | SEO-04 |
 | "Schema: business" + "Organization/LocalBusiness with sameAs" | SEO-05 |
-| "Accidental noindex" + "Remove noindex, nofollow" + "Tirar noindex" + "Ensure site is visible" | IDX-04 and LCH-01 |
-| "Sitemap in Search Console" + "XML sitemap generated" + "Generate new sitemap" + "Colocar sitemap no Search Console" | IDX-03, LCH-06, PST-02 |
+| "Accidental noindex" + "Remove noindex, nofollow" + "Remove noindex" (PT) + "Ensure site is visible" | IDX-04 and LCH-01 |
+| "Sitemap in Search Console" + "XML sitemap generated" + "Generate new sitemap" + "Add the sitemap to Search Console" (PT) | IDX-03, LCH-06, PST-02 |
 | "301 redirects prepared" + "Redirect chains" + "301 redirects working" | IDX-06 and LCH-04 |
 | "Images compressed WebP + lazy" + "Images optimised" | PERF-04 |
 | "Open Graph with visual identity" + "Open Graph tags included" | SOC-01 and SOC-02 |
 | "SSL requested" + "SSL installed" | SEC-01 and LCH-03 |
 | "Analytics installed" + "Analytics set up" | ANL-01 and LCH-07 |
-| "Submit to Google" + "Google Webmaster Tools" + "Logar no Search Console" | PST-01 to PST-03 |
+| "Submit to Google" + "Google Webmaster Tools" + "Log in to Search Console" (PT) | PST-01 to PST-03 |
 | "Forms have confirmation URL or event tracking" | ANL-04 |
 | "Server-side rendering" + "Alternatives for JS disabled" | IDX-01 and MKP-07 |
 

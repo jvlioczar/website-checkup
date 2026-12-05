@@ -38,6 +38,8 @@ O Website Checkup audita a **parte pública de um site**: tudo o que um visitant
 - **Operação do servidor:** backups, restauração, proteção do servidor e monitoramento. Ele lista esses pontos como perguntas para o dono.
 - **Sites muito grandes por inteiro:** o crawler checa 60 páginas por padrão. Aumente `--max-pages` ou trate o relatório como amostra.
 
+A auditoria completa roda os scripts em Python, então precisa do Claude Code (ou de outro agente que execute comandos) numa máquina com Python. Onde os scripts não rodam, o agente ainda percorre o checklist lendo as páginas, com menos cobertura.
+
 ## Instalação
 
 ### Como plugin do Claude Code (recomendado)
@@ -50,10 +52,10 @@ O Website Checkup audita a **parte pública de um site**: tudo o que um visitant
 Depois é só pedir:
 
 ```
-Checa https://exemplo.com.br — vai ao ar semana que vem.
+Checa https://example.com — vai ao ar semana que vem.
 ```
 
-ou chamar a skill direto: `/website-checkup:website-checkup https://exemplo.com.br`.
+ou chamar a skill direto: `/website-checkup:website-checkup https://example.com`.
 
 ### Pelo skills CLI (Claude Code e outros agentes)
 
@@ -76,8 +78,8 @@ O `CLAUDE.md` faz o Claude seguir a skill quando você passar uma URL.
 ### Só os scripts (sem agente)
 
 ```bash
-python skills/website-checkup/scripts/sitecheck.py https://exemplo.com.br --external --w3c
-python skills/website-checkup/scripts/browsercheck.py https://exemplo.com.br --from reports/exemplo.com.br-<data>/sitecheck.json
+python skills/website-checkup/scripts/sitecheck.py https://example.com --external --w3c
+python skills/website-checkup/scripts/browsercheck.py https://example.com --from reports/example.com-<data>/sitecheck.json
 ```
 
 ## Requisitos
@@ -97,7 +99,7 @@ python skills/website-checkup/scripts/browsercheck.py https://exemplo.com.br --f
 
 ## Segurança
 
-- Audite só sites seus ou que você tem permissão para testar. O crawler faz uma requisição por vez, com pausa curta, e procura arquivos expostos como `/.git/HEAD` e `/.env`.
+- Audite só sites seus ou que você tem permissão para testar. O crawler faz uma requisição por vez, com pausa curta, e procura arquivos expostos como `/.git/HEAD` e `/.env`. Ele lê o `robots.txt` para avaliá-lo, mas não obedece às regras `Disallow` no próprio rastreamento, porque está checando o seu site a seu pedido.
 - O agente nunca faz login, nunca digita senha, nunca aceita banners de cookies ou termos e nunca envia formulários sem o seu aval.
 - Ele não altera o site, a não ser que você peça correções no código do próprio site.
 - O `browsercheck.py` carrega o axe-core do cdnjs na página testada; use `--no-axe` para pular.
@@ -109,14 +111,36 @@ Tudo o que o plugin executa é Python e Markdown legível neste repositório. Na
 | Quando | Destino | O que é enviado |
 |---|---|---|
 | Sempre | O site que você pede para checar | Requisições HTTP comuns (páginas, robots.txt, sitemap, arquivos, e algumas sondagens como `/.git/HEAD` e `/.env` para detectar arquivos expostos) |
-| `--external` | Os sites externos linkados nas páginas | Uma requisição HEAD ou GET por link |
+| `--external` | Os sites externos linkados nas páginas e outros hosts para onde o site aponta | Uma requisição HEAD ou GET por link; também segue redirecionamentos para outros hosts e baixa sitemaps e imagens `og:image` hospedados fora (sem a opção, eles são listados, não acessados) |
 | `--w3c` | `validator.w3.org`, `jigsaw.w3.org` | As URLs das páginas validadas |
 | `--psi` | `www.googleapis.com` (API do PageSpeed Insights) | A URL da página e a sua `PSI_API_KEY`, se houver |
+| `browsercheck.py` | Todo terceiro que as páginas checadas carregam | O navegador abre cada página como um visitante, então as fontes, CDNs, conteúdos incorporados e tags de análise ou anúncios do próprio site rodam e podem registrar a visita |
 | `browsercheck.py` | `cdnjs.cloudflare.com` | Baixa o axe-core 4.10.2 para dentro da página testada (pule com `--no-axe`) |
+| Instalação, uma vez | `pypi.org` e a CDN do Playwright da Microsoft | `pip install playwright` e `python -m playwright install` baixam o Playwright e os navegadores; nada é instalado sem o seu aval |
 | Revisão de conteúdo | Busca na web e as fontes citadas | Pesquisas sobre as afirmações do site |
 | Recomendações | `www.skills.sh` | Acesso às páginas das skills sugeridas |
 
 Relatórios, capturas de tela e PDFs ficam só na pasta `reports/` do seu computador. O plugin não coleta dados pessoais, não guarda nada remotamente, não tem telemetria, não altera configurações do Claude Code e não instala nada por conta própria.
+
+## Estrutura do repositório
+
+```
+.claude-plugin/          plugin.json e marketplace.json
+agents/                  website-auditor, content-reviewer
+skills/website-checkup/
+  SKILL.md               o fluxo que o agente segue
+  CHECKLIST.md           97 checagens com prioridade e referências
+  HUMAN_STEPS.md         Search Console, Bing, Cloudflare e outros passos do dono do site
+  REPORT_TEMPLATE.md     estrutura do relatório final
+  RECOMMENDATIONS.md     skills do skills.sh para sugerir por interesse
+  scripts/sitecheck.py   crawler (só biblioteca padrão)
+  scripts/browsercheck.py  checagens com Playwright
+CLAUDE.md                instruções quando o repositório é aberto direto
+```
+
+## Como contribuir
+
+Mantenha os códigos das checagens estáveis: os scripts, o relatório e o checklist dependem deles. Ao criar uma checagem, acrescente-a ao `CHECKLIST.md` com uma referência a uma fonte oficial e depois ao mapa `TITLES` do script que a executa.
 
 ## Licença
 

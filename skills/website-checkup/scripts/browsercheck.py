@@ -87,6 +87,7 @@ ICON = {"FAIL": "❌", "WARN": "⚠️", "INFO": "ℹ️", "PASS": "✅", "SKIP"
 
 INIT_JS = r"""
 window.__wc = {lcp: null, lcpEl: null, lcpLazy: false, cls: 0, shifts: []};
+window.__wcWin = {v: 0, first: 0, last: 0};
 window.__wcDesc = function (el) {
   if (!el || !el.tagName) return '?';
   let s = el.tagName.toLowerCase();
@@ -108,7 +109,11 @@ try {
 try {
   new PerformanceObserver(l => { for (const e of l.getEntries()) {
     if (e.hadRecentInput) continue;
-    window.__wc.cls += e.value;
+    const w = window.__wcWin;
+    if (w.v && e.startTime - w.last < 1000 && e.startTime - w.first < 5000) { w.v += e.value; }
+    else { w.v = e.value; w.first = e.startTime; }
+    w.last = e.startTime;
+    if (w.v > window.__wc.cls) window.__wc.cls = w.v;
     window.__wc.shifts.push({v: e.value, src: (e.sources || []).map(s => s.node ? window.__wcDesc(s.node) : '?').slice(0, 3)});
   }}).observe({type: 'layout-shift', buffered: true});
 } catch (e) {}
@@ -201,16 +206,29 @@ def safe(r: Report, cid: str, url: str):
     return wrap
 
 
+LAST_GOTO_ERROR = {"msg": ""}
+
+
 def goto(page, url, timeout=45000):
+    LAST_GOTO_ERROR["msg"] = ""
     try:
         resp = page.goto(url, wait_until="load", timeout=timeout)
     except PWTimeout:
-        resp = None
+        LAST_GOTO_ERROR["msg"] = f"did not load within {timeout // 1000} s"
+        return None
+    except PWError as e:
+        LAST_GOTO_ERROR["msg"] = str(e).splitlines()[0][:160]
+        return None
     try:
         page.wait_for_load_state("networkidle", timeout=8000)
     except PWTimeout:
         pass
     return resp
+
+
+def same_host(u, site):
+    h = (urlparse(u).hostname or "").removeprefix("www.")
+    return h == site or h.endswith("." + site)
 
 
 def slug(url):
@@ -225,7 +243,13 @@ class BrowserCheck:
         self.r = Report()
         self.home = args.url if urlparse(args.url).scheme else "https://" + args.url
         host = urlparse(self.home).hostname
-        self.out = args.out or os.path.join("reports", f"{host}-{TODAY}")
+        if args.out:
+            self.out = args.out
+        elif args.from_json:
+            self.out = os.path.dirname(os.path.abspath(args.from_json))
+        else:
+            self.out = os.path.join("reports", f"{host}-{TODAY}")
+        self.loc = {"locale": args.locale} if args.locale else {}
         self.shots = os.path.join(self.out, "screenshots")
         os.makedirs(self.shots, exist_ok=True)
         pages = [self.home]
@@ -251,7 +275,7 @@ class BrowserCheck:
     # ------------------------------------------------------------- per page
     def check_page(self, browser, url, deep):
         r = self.r
-        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True, ignore_https_errors=True)
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900}, ignore_https_errors=True, **self.loc)
         ctx.add_init_script(INIT_JS)
         page = ctx.new_page()
         errors, failed, requests = [], [], []
@@ -267,7 +291,7 @@ class BrowserCheck:
         page.on("request", lambda q: requests.append((time.time() - t0, q.url)))
         resp = goto(page, url)
         if resp is None:
-            r.add("MKP-03", "FAIL", "Page did not load within 45 s.", url)
+            r.add("MKP-03", "FAIL", f"Page did not load: {LAST_GOTO_ERROR['msg'] or 'no answer'}.", url)
             ctx.close()
             return
         page.wait_for_timeout(2500)
@@ -275,8 +299,8 @@ class BrowserCheck:
         # MKP-03
         errs = sorted(set(errors))
         site = (urlparse(url).hostname or "").removeprefix("www.")
-        own = sorted({f"{u[:120]} ({why})" for u, why in failed if (urlparse(u).hostname or "").removeprefix("www.").endswith(site)})
-        third = sorted({f"{u[:120]} ({why})" for u, why in failed if not (urlparse(u).hostname or "").removeprefix("www.").endswith(site)})
+        own = sorted({f"{u[:120]} ({why})" for u, why in failed if same_host(u, site)})
+        third = sorted({f"{u[:120]} ({why})" for u, why in failed if not same_host(u, site)})
         if errs:
             r.add("MKP-03", "FAIL", f"{len(errs)} console errors: " + " | ".join(errs[:4]), url)
         if own:
@@ -312,7 +336,7 @@ class BrowserCheck:
 
             # PERF-01 / PERF-03 lab vitals (desktop) after scrolling
             def vitals():
-                page.evaluate("async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } scrollTo(0, 0); }")
+                page.evaluate("async () => { for (let y = 0, i = 0; y < document.body.scrollHeight && i < 30; y += 600, i++) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } scrollTo(0, 0); }")
                 page.wait_for_timeout(800)
                 wc = page.evaluate("() => window.__wc")
                 if wc.get("lcp"):
@@ -359,8 +383,8 @@ class BrowserCheck:
 
             # A11Y-03 keyboard focus
             def keyboard():
-                page.evaluate("() => { scrollTo(0, 0); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }")
-                page.mouse.click(1, 1)
+                page.evaluate("() => { scrollTo(0, 0); const b = document.body; b.setAttribute('tabindex', '-1'); "
+                              "b.focus(); b.removeAttribute('tabindex'); }")
                 seen, no_ring, steps = [], [], []
                 for _ in range(self.args.tab_steps):
                     page.keyboard.press("Tab")
@@ -397,11 +421,20 @@ class BrowserCheck:
             # axe-core
             if not self.args.no_axe:
                 def axe():
-                    page.add_script_tag(url=AXE_URL)
-                    v = page.evaluate("""async () => { const r = await axe.run(document, {runOnly: {type: 'tag',
+                    actx = browser.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True,
+                                               ignore_https_errors=True, **self.loc)
+                    try:
+                        apage = actx.new_page()
+                        if goto(apage, url) is None:
+                            r.add("A11Y-01", "SKIP", f"axe-core could not load the page: {LAST_GOTO_ERROR['msg']}", url)
+                            return
+                        apage.add_script_tag(url=AXE_URL)
+                        v = apage.evaluate("""async () => { const r = await axe.run(document, {runOnly: {type: 'tag',
                         values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}});
                         return r.violations.map(v => ({id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length,
                         helpUrl: v.helpUrl, sample: v.nodes.slice(0, 2).map(n => n.target.join(' '))})); }""")
+                    finally:
+                        actx.close()
                     mapping = {"color-contrast": "A11Y-05", "label": "A11Y-06", "select-name": "A11Y-06",
                                "autocomplete-valid": "A11Y-06", "form-field-multiple-labels": "A11Y-06",
                                "image-alt": "SEO-04", "role-img-alt": "SEO-04", "input-image-alt": "SEO-04",
@@ -445,6 +478,7 @@ class BrowserCheck:
         if deep:
             def print_check():
                 page.set_viewport_size({"width": 1024, "height": 900})
+                scr = page.evaluate(PRINT_JS)
                 page.emulate_media(media="print")
                 pr = page.evaluate(PRINT_JS)
                 page.screenshot(path=os.path.join(self.shots, f"{slug(url)}_print.png"), full_page=True)
@@ -460,6 +494,8 @@ class BrowserCheck:
                     issues.append("cookie/consent banner still visible")
                 if issues:
                     r.add("ESS-04", "WARN", "In print: " + ", ".join(issues) + f". See print_{slug(url)}.pdf", url)
+                elif not scr["nav"] and not scr["banners"]:
+                    r.add("ESS-04", "INFO", f"No navigation or banners to hide; check the print layout in print_{slug(url)}.pdf", url)
                 else:
                     r.add("ESS-04", "PASS", f"Print view hides navigation and banners. See print_{slug(url)}.pdf", url)
             safe(r, "ESS-04", url)(print_check)
@@ -467,19 +503,26 @@ class BrowserCheck:
 
         # MKP-07 / IDX-01: JavaScript disabled
         def nojs():
-            c1 = browser.new_context(viewport={"width": 1280, "height": 900}, ignore_https_errors=True)
-            p1 = c1.new_page()
-            goto(p1, url)
-            on = p1.evaluate("() => ({t: document.body.innerText.length, a: document.querySelectorAll('a[href]').length})")
-            c1.close()
-            c2 = browser.new_context(viewport={"width": 1280, "height": 900}, java_script_enabled=False, ignore_https_errors=True)
-            p2 = c2.new_page()
-            goto(p2, url)
-            text = p2.inner_text("body") if p2.query_selector("body") else ""
-            links = len(p2.query_selector_all("a[href]"))
-            if deep:
-                p2.screenshot(path=os.path.join(self.shots, f"{slug(url)}_nojs.png"))
-            c2.close()
+            c1 = browser.new_context(viewport={"width": 1280, "height": 900}, ignore_https_errors=True, **self.loc)
+            try:
+                p1 = c1.new_page()
+                if goto(p1, url) is None:
+                    r.add("MKP-07", "SKIP", f"Page did not load: {LAST_GOTO_ERROR['msg']}", url)
+                    return
+                on = p1.evaluate("() => ({t: document.body.innerText.length, a: document.querySelectorAll('a[href]').length})")
+            finally:
+                c1.close()
+            c2 = browser.new_context(viewport={"width": 1280, "height": 900}, java_script_enabled=False,
+                                     ignore_https_errors=True, **self.loc)
+            try:
+                p2 = c2.new_page()
+                goto(p2, url)
+                text = p2.inner_text("body") if p2.query_selector("body") else ""
+                links = len(p2.query_selector_all("a[href]"))
+                if deep:
+                    p2.screenshot(path=os.path.join(self.shots, f"{slug(url)}_nojs.png"))
+            finally:
+                c2.close()
             ratio = len(text) / max(on["t"], 1)
             if ratio < 0.3:
                 r.add("IDX-01", "FAIL", f"Without JavaScript only {ratio:.0%} of the text appears: content is rendered client-side.", url)
@@ -518,8 +561,9 @@ class BrowserCheck:
                 continue
             for url in targets:
                 self.log(f"  {label}: {url}")
+                ctx = None
                 try:
-                    ctx = b.new_context(ignore_https_errors=True, **opts)
+                    ctx = b.new_context(ignore_https_errors=True, **{**self.loc, **opts})
                     page = ctx.new_page()
                     errs = []
                     page.on("pageerror", lambda e: errs.append(str(e)[:150]))
@@ -529,10 +573,9 @@ class BrowserCheck:
                     o = page.evaluate("() => ({w: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth})")
                     name = re.sub(r"[^\w]+", "_", label).strip("_").lower()
                     page.screenshot(path=os.path.join(self.shots, f"{slug(url)}__{name}.png"))
-                    ctx.close()
                     problems = []
                     if resp is None or (resp and resp.status >= 400):
-                        problems.append(f"status {resp.status if resp else 'timeout'}")
+                        problems.append(f"status {resp.status}" if resp else f"did not load ({LAST_GOTO_ERROR['msg']})")
                     if o["sw"] > o["w"] + 1:
                         problems.append(f"horizontal overflow ({o['sw']}px in {o['w']}px)")
                     if errs:
@@ -544,6 +587,12 @@ class BrowserCheck:
                         self.r.add(cid, "PASS", f"{label}: loads without errors or overflow (screenshot {slug(url)}__{name}.png).", url)
                 except (PWError, PWTimeout) as e:
                     self.r.add(cid, "SKIP", f"{label}: {str(e).splitlines()[0][:120]}", url)
+                finally:
+                    if ctx:
+                        try:
+                            ctx.close()
+                        except PWError:
+                            pass
         for b in open_browsers.values():
             b.close()
         self.r.add("CMP-02", "INFO", "Playwright engines approximate real browsers. Do a final pass in real Safari on a Mac "
@@ -607,7 +656,8 @@ def main():
     ap.add_argument("--no-engines", action="store_true", help="skip the cross-browser pass")
     ap.add_argument("--no-axe", action="store_true", help="skip the axe-core scan (loaded from cdnjs)")
     ap.add_argument("--tab-steps", type=int, default=25)
-    ap.add_argument("--out", default=None)
+    ap.add_argument("--out", default=None, help="output folder (default: the folder of --from, else reports/<host>-<date>)")
+    ap.add_argument("--locale", default=None, help="browser language, e.g. pt-BR (default en-US)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
     args.engines = [e.strip() for e in args.engines.split(",")]

@@ -46,8 +46,11 @@ Ask a question only if the answer changes the work and you cannot infer it. Othe
 Run from any folder; the report lands in `reports/<host>-<date>/` under the current folder unless `--out` is given.
 
 ```bash
-python "<skill-dir>/scripts/sitecheck.py" https://example.com --phase post --external --w3c
+python "<skill-dir>/scripts/sitecheck.py" https://example.com --phase <pre|post> --external --w3c --out reports/<host>-<date>
 ```
+
+- `--external` also checks links to other sites and lets the crawler follow redirects, sitemaps and `og:image` files on other hosts. Without it, those are noted in the report but not fetched.
+- Leave out `--w3c` and `--psi` when the site is not public (localhost, a private staging host, anything behind a login): those services fetch the URL from their own servers, so they cannot reach it and would receive a private address.
 
 - Add `--psi` when the environment variable `PSI_API_KEY` is set (PageSpeed Insights; without a key the shared quota is usually exhausted). Without it, run https://pagespeed.web.dev/ yourself in the browser if you have one, or list it for the human.
 - Use `--max-pages` for large sites (default 60). Say in the report how many pages were covered.
@@ -56,8 +59,10 @@ python "<skill-dir>/scripts/sitecheck.py" https://example.com --phase post --ext
 ### 3. Browser checks
 
 ```bash
-python "<skill-dir>/scripts/browsercheck.py" https://example.com --from reports/<host>-<date>/sitecheck.json
+python "<skill-dir>/scripts/browsercheck.py" https://example.com --from reports/<host>-<date>/sitecheck.json --out reports/<host>-<date>
 ```
+
+Add `--locale pt-BR` (or the site's language) when the site changes content by browser language.
 
 If Playwright is missing: `pip install playwright` then `python -m playwright install chromium firefox webkit` (ask before installing anything on the user's machine). This produces `browsercheck.md`, screenshots and print PDFs.
 
@@ -78,7 +83,7 @@ Delegate to the `content-reviewer` agent when it is available, or do it yourself
 
 ### 5. Human hand-off
 
-From `HUMAN_STEPS.md`, list only the steps that apply to this site and this phase, each with its link. Typical: Search Console (PST-01 to PST-03), Bing (PST-04), Cloudflare Web Analytics (PST-05), real Safari and phones (CMP-02, CMP-03), form delivery (FUN-03), tag checks with vendor tools (ANL-05), WAVE pass (A11Y-01).
+From `HUMAN_STEPS.md`, list only the steps that apply to this site and this phase, each with its link. Typical: Search Console (PST-01 to PST-03), Bing (PST-04), Cloudflare Web Analytics (PST-05), Google's AI features (GEO-06), real Safari and phones (CMP-02, CMP-03), form delivery (FUN-03), tag checks with vendor tools (ANL-05), WAVE pass (A11Y-01).
 
 ### 6. Report
 

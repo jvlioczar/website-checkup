@@ -38,6 +38,8 @@ Website Checkup audits the **public face of a site**: everything a visitor, a se
 - **Server operations:** backups, restores, server hardening and monitoring. It lists them as questions for the owner.
 - **Very large sites in full:** the crawler checks 60 pages by default. Raise `--max-pages`, or treat the report as a sample.
 
+The full audit runs the Python scripts, so it needs Claude Code (or another agent that can run commands) on a machine with Python. Where scripts cannot run, the agent can still work through the checklist by reading pages, with less coverage.
+
 ## Install
 
 ### As a Claude Code plugin (recommended)
@@ -97,7 +99,7 @@ python skills/website-checkup/scripts/browsercheck.py https://example.com --from
 
 ## Safety
 
-- Audit only sites you own or are allowed to test. The crawler sends one request at a time with a short pause, and probes for exposed files such as `/.git/HEAD` and `/.env`.
+- Audit only sites you own or are allowed to test. The crawler sends one request at a time with a short pause, and probes for exposed files such as `/.git/HEAD` and `/.env`. It reads `robots.txt` to report on it but does not obey its `Disallow` rules for its own crawl, because it is checking your site on your behalf.
 - The agent never logs in, types passwords, accepts cookie banners or terms, or submits forms without your go-ahead.
 - It does not change the site unless you ask it to fix things in the site's code.
 - `browsercheck.py` loads axe-core from cdnjs into the page under test; use `--no-axe` to skip it.
@@ -109,10 +111,12 @@ Everything the plugin runs is readable Python and Markdown in this repository. N
 | When | Destination | What is sent |
 |---|---|---|
 | Always | The website you ask it to check | Ordinary HTTP requests (pages, robots.txt, sitemap, assets, a few probes such as `/.git/HEAD` and `/.env` to detect exposed files) |
-| `--external` | The external sites that page links to | One HEAD or GET request per link |
+| `--external` | The external sites that page links to, and other hosts the site points to | One HEAD or GET request per link; also follows redirects to other hosts and downloads sitemaps and `og:image` files hosted elsewhere (without the flag these are listed, not fetched) |
 | `--w3c` | `validator.w3.org`, `jigsaw.w3.org` | The URLs of the pages being validated |
 | `--psi` | `www.googleapis.com` (PageSpeed Insights API) | The page URL, and your `PSI_API_KEY` if set |
+| `browsercheck.py` | Every third party the checked pages load | The browser loads each page as a visitor would, so the site's own fonts, CDNs, embeds and analytics or ad tags run and may record the visit |
 | `browsercheck.py` | `cdnjs.cloudflare.com` | Downloads axe-core 4.10.2 into the page under test (skip with `--no-axe`) |
+| Setup, once | `pypi.org` and Microsoft's Playwright CDN | `pip install playwright` and `python -m playwright install` download Playwright and its browsers; nothing is installed without your go-ahead |
 | Content review | Web search and the sources it cites | Search queries about the claims on the site |
 | Recommendations | `www.skills.sh` | Requests for the skill pages it suggests |
 
