@@ -6,8 +6,8 @@
   "author": {
     "name": "jvlioczar"
   },
-  "homepage": "https://github.com/jvlioczar/website-checkup",
-  "repository": "https://github.com/jvlioczar/website-checkup",
+  "homepage": "https://github.com/jvlioczar/websitecheck",
+  "repository": "https://github.com/jvlioczar/websitecheck",
   "license": "MIT",
   "keywords": [
     "website",
@@ -20,6 +20,6 @@
     "checklist",
     "qa"
   ],
-  "documentationUrl": "https://github.com/jvlioczar/website-checkup#readme",
-  "supportUrl": "https://github.com/jvlioczar/website-checkup/issues"
+  "documentationUrl": "https://github.com/jvlioczar/websitecheck#readme",
+  "supportUrl": "https://github.com/jvlioczar/websitecheck/issues"
 }
