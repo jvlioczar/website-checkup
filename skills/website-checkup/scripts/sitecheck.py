@@ -284,7 +284,8 @@ def fetch(url, method="GET", headers=None, max_hops=10, max_bytes=6_000_000) -> 
 
 def head_or_get(url) -> Resp:
     r = fetch(url, method="HEAD")
-    if r.status in (0, 403, 405, 501) or r.status >= 500:
+    # some servers answer HEAD with 404/405/403 while GET works, so confirm every failure with GET
+    if r.status == 0 or r.status >= 400:
         r2 = fetch(url, max_bytes=2048)
         if r2.status:
             return r2
@@ -1699,7 +1700,9 @@ class Auditor:
                 # 999 (LinkedIn), 401/403 and 429 mean "bots not welcome", not "broken"
                 if resp.status in (401, 403, 429, 999):
                     r.add("MKP-04", "INFO", f"External link could not be verified automatically ({resp.status}): {ext}")
-                elif resp.status in (404, 410) or resp.status >= 500 or (resp.status == 0 and "timeout" not in (resp.error or "")):
+                elif resp.status == 0 and re.search(r"time[sd]? ?out", resp.error or "", re.I):
+                    r.add("MKP-04", "INFO", f"External link timed out; check it by hand: {ext}")
+                elif resp.status in (404, 410) or resp.status >= 500 or resp.status == 0:
                     bad_ext.append((ext, resp.status or resp.error, srcs))
             for t, s, srcs in bad_ext:
                 r.add("MKP-04", "FAIL", f"Broken external link → {t} ({s}); on {', '.join(list(srcs)[:3])}")
