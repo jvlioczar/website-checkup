@@ -43,6 +43,14 @@ Check https://example.com — it launches next week.
 
 or call the skill directly: `/websitecheck:website-check https://example.com`.
 
+### With the skills CLI (Claude Code and other agents)
+
+Installs only the `website-check` skill, listed on [skills.sh](https://www.skills.sh). Needs Node.js.
+
+```bash
+npx skills add jvlioczar/websitecheck -a claude-code
+```
+
 ### Clone and open
 
 ```bash
