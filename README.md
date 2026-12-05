@@ -1,4 +1,4 @@
-# websitecheck
+# Website Checkup
 
 **A website QA agent for Claude Code.** Give it a URL and it audits the site before or after launch against a 97-item checklist, runs a crawler and real browsers, reviews the content, and writes one prioritised report with fixes, references and the steps only you can do (Search Console, Bing, Cloudflare).
 
@@ -24,11 +24,11 @@
 | 14 | Launch day | 7 | yes |
 | 15 | After launch: Search Console, sitemap, URL Inspection, Bing, Cloudflare Web Analytics | 6 | hand-off |
 
-The full list, with priorities, pass conditions and official references for every item, is in [CHECKLIST.md](skills/website-check/CHECKLIST.md). Section 16 of it explains what was merged, updated and added compared with the classic launch checklists (no more IE9, CSS Lint or "Google Webmaster Tools").
+The full list, with priorities, pass conditions and official references for every item, is in [CHECKLIST.md](skills/website-checkup/CHECKLIST.md). Section 16 of it explains what was merged, updated and added compared with the classic launch checklists (no more IE9, CSS Lint or "Google Webmaster Tools").
 
 ## What it does not check
 
-websitecheck audits the **public face of a site**: everything a visitor, a search engine or an AI crawler can reach without logging in. That covers simple sites, blogs, portfolios and landing pages completely, and the public pages of WordPress sites, shops and web apps too. It does **not** test what runs behind them:
+Website Checkup audits the **public face of a site**: everything a visitor, a search engine or an AI crawler can reach without logging in. That covers simple sites, blogs, portfolios and landing pages completely, and the public pages of WordPress sites, shops and web apps too. It does **not** test what runs behind them:
 
 - **Databases and server code:** data integrity, queries, business logic, APIs, background jobs.
 - **Logged-in areas:** accounts, dashboards, member areas and admin panels. It only checks that they are not public and not indexed.
@@ -43,8 +43,8 @@ websitecheck audits the **public face of a site**: everything a visitor, a searc
 ### As a Claude Code plugin (recommended)
 
 ```
-/plugin marketplace add jvlioczar/websitecheck
-/plugin install websitecheck@websitecheck
+/plugin marketplace add jvlioczar/website-checkup
+/plugin install website-checkup@website-checkup
 ```
 
 Then ask in plain words:
@@ -53,21 +53,21 @@ Then ask in plain words:
 Check https://example.com — it launches next week.
 ```
 
-or call the skill directly: `/websitecheck:website-check https://example.com`.
+or call the skill directly: `/website-checkup:website-checkup https://example.com`.
 
 ### With the skills CLI (Claude Code and other agents)
 
-Installs only the `website-check` skill, listed on [skills.sh](https://www.skills.sh). Needs Node.js.
+Installs only the `website-checkup` skill, listed on [skills.sh](https://www.skills.sh). Needs Node.js.
 
 ```bash
-npx skills add jvlioczar/websitecheck -a claude-code
+npx skills add jvlioczar/website-checkup -a claude-code
 ```
 
 ### Clone and open
 
 ```bash
-git clone https://github.com/jvlioczar/websitecheck
-cd websitecheck
+git clone https://github.com/jvlioczar/website-checkup
+cd website-checkup
 claude
 ```
 
@@ -76,8 +76,8 @@ claude
 ### Scripts only (no agent)
 
 ```bash
-python skills/website-check/scripts/sitecheck.py https://example.com --external --w3c
-python skills/website-check/scripts/browsercheck.py https://example.com --from reports/example.com-<date>/sitecheck.json
+python skills/website-checkup/scripts/sitecheck.py https://example.com --external --w3c
+python skills/website-checkup/scripts/browsercheck.py https://example.com --from reports/example.com-<date>/sitecheck.json
 ```
 
 ## Requirements
@@ -92,8 +92,8 @@ python skills/website-check/scripts/browsercheck.py https://example.com --from r
 2. **`sitecheck.py`** crawls up to 60 pages (configurable) and checks robots.txt, sitemap, status codes, redirects, metadata, structured data, Open Graph, images, links, tags, security headers and exposed files. Optional: W3C validators, PageSpeed Insights, external links.
 3. **`browsercheck.py`** opens the pages in real browsers: nine widths from 320 to 2560 px, console errors, lab LCP and CLS, which tracking requests fire before any interaction, the page with JavaScript off, print view, Tab-key focus, touch-target sizes, web fonts, oversized images, an axe-core accessibility scan, and a pass in Chromium, Firefox and WebKit with phone and tablet profiles. Saves screenshots and print PDFs.
 4. **Judgment.** The agent looks at the screenshots and reviews the content with the `content-reviewer` agent: spelling in every language, fact-checking with sources, authorship, titles, alt text, link text, AI-search readiness.
-5. **Hand-off.** Lists the steps that need your logins or devices, with exact paths ([HUMAN_STEPS.md](skills/website-check/HUMAN_STEPS.md)).
-6. **Report.** `reports/<host>-<date>/REPORT.md`: a verdict, P0 to P3 fixes with references, what passed, what could not be checked, your to-do list, measurements, and up to five recommended skills from [skills.sh](https://www.skills.sh) that fit the site and your interests ([RECOMMENDATIONS.md](skills/website-check/RECOMMENDATIONS.md)).
+5. **Hand-off.** Lists the steps that need your logins or devices, with exact paths ([HUMAN_STEPS.md](skills/website-checkup/HUMAN_STEPS.md)).
+6. **Report.** `reports/<host>-<date>/REPORT.md`: a verdict, P0 to P3 fixes with references, what passed, what could not be checked, your to-do list, measurements, and up to five recommended skills from [skills.sh](https://www.skills.sh) that fit the site and your interests ([RECOMMENDATIONS.md](skills/website-checkup/RECOMMENDATIONS.md)).
 
 ## Safety
 
@@ -123,7 +123,7 @@ Reports, screenshots and PDFs are written only to `reports/` on your machine. Th
 ```
 .claude-plugin/          plugin.json and marketplace.json
 agents/                  website-auditor, content-reviewer
-skills/website-check/
+skills/website-checkup/
   SKILL.md               the workflow the agent follows
   CHECKLIST.md           97 checks with priorities and references
   HUMAN_STEPS.md         Search Console, Bing, Cloudflare and other owner-only steps

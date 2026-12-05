@@ -1,4 +1,4 @@
-# websitecheck
+# Website Checkup
 
 **Um agente de checagem de websites para o Claude Code.** Você passa uma URL e ele audita o site antes ou depois do lançamento com um checklist de 97 itens, roda um crawler e navegadores reais, revisa o conteúdo e entrega um relatório único, priorizado, com as correções, as referências e os passos que só você pode fazer (Search Console, Bing, Cloudflare).
 
@@ -24,11 +24,11 @@
 | 14 | Dia do lançamento | 7 | sim |
 | 15 | Pós-lançamento: Search Console, sitemap, Inspeção de URL, Bing, Cloudflare Web Analytics | 6 | passo a passo |
 
-A lista completa, com prioridade, critério de aprovação e referências oficiais de cada item, está em [CHECKLIST.md](skills/website-check/CHECKLIST.md). A seção 16 explica o que foi unido, atualizado e acrescentado em relação aos checklists clássicos (sai IE9, CSS Lint e "Google Webmaster Tools").
+A lista completa, com prioridade, critério de aprovação e referências oficiais de cada item, está em [CHECKLIST.md](skills/website-checkup/CHECKLIST.md). A seção 16 explica o que foi unido, atualizado e acrescentado em relação aos checklists clássicos (sai IE9, CSS Lint e "Google Webmaster Tools").
 
 ## O que ele não checa
 
-O websitecheck audita a **parte pública de um site**: tudo o que um visitante, um buscador ou um robô de IA alcança sem fazer login. Isso cobre por completo sites simples, blogs, portfólios e landing pages, e também as páginas públicas de sites em WordPress, lojas e aplicações web. Ele **não** testa o que roda por trás:
+O Website Checkup audita a **parte pública de um site**: tudo o que um visitante, um buscador ou um robô de IA alcança sem fazer login. Isso cobre por completo sites simples, blogs, portfólios e landing pages, e também as páginas públicas de sites em WordPress, lojas e aplicações web. Ele **não** testa o que roda por trás:
 
 - **Banco de dados e código do servidor:** integridade dos dados, consultas, regras de negócio, APIs, tarefas em segundo plano.
 - **Áreas com login:** contas, painéis, áreas de membros e painéis de administração. Ele só confere que não estão públicas nem indexadas.
@@ -43,8 +43,8 @@ O websitecheck audita a **parte pública de um site**: tudo o que um visitante, 
 ### Como plugin do Claude Code (recomendado)
 
 ```
-/plugin marketplace add jvlioczar/websitecheck
-/plugin install websitecheck@websitecheck
+/plugin marketplace add jvlioczar/website-checkup
+/plugin install website-checkup@website-checkup
 ```
 
 Depois é só pedir:
@@ -53,21 +53,21 @@ Depois é só pedir:
 Checa https://exemplo.com.br — vai ao ar semana que vem.
 ```
 
-ou chamar a skill direto: `/websitecheck:website-check https://exemplo.com.br`.
+ou chamar a skill direto: `/website-checkup:website-checkup https://exemplo.com.br`.
 
 ### Pelo skills CLI (Claude Code e outros agentes)
 
-Instala só a skill `website-check`, listada no [skills.sh](https://www.skills.sh). Precisa do Node.js.
+Instala só a skill `website-checkup`, listada no [skills.sh](https://www.skills.sh). Precisa do Node.js.
 
 ```bash
-npx skills add jvlioczar/websitecheck -a claude-code
+npx skills add jvlioczar/website-checkup -a claude-code
 ```
 
 ### Clonando o repositório
 
 ```bash
-git clone https://github.com/jvlioczar/websitecheck
-cd websitecheck
+git clone https://github.com/jvlioczar/website-checkup
+cd website-checkup
 claude
 ```
 
@@ -76,8 +76,8 @@ O `CLAUDE.md` faz o Claude seguir a skill quando você passar uma URL.
 ### Só os scripts (sem agente)
 
 ```bash
-python skills/website-check/scripts/sitecheck.py https://exemplo.com.br --external --w3c
-python skills/website-check/scripts/browsercheck.py https://exemplo.com.br --from reports/exemplo.com.br-<data>/sitecheck.json
+python skills/website-checkup/scripts/sitecheck.py https://exemplo.com.br --external --w3c
+python skills/website-checkup/scripts/browsercheck.py https://exemplo.com.br --from reports/exemplo.com.br-<data>/sitecheck.json
 ```
 
 ## Requisitos
@@ -92,8 +92,8 @@ python skills/website-check/scripts/browsercheck.py https://exemplo.com.br --fro
 2. **`sitecheck.py`** rastreia até 60 páginas (configurável) e verifica robots.txt, sitemap, códigos de status, redirecionamentos, metadados, dados estruturados, Open Graph, imagens, links, tags, cabeçalhos de segurança e arquivos expostos. Opcional: validadores do W3C, PageSpeed Insights, links externos.
 3. **`browsercheck.py`** abre as páginas em navegadores reais: nove larguras de 320 a 2560 px, erros no console, LCP e CLS de laboratório, quais rastreadores disparam antes de qualquer interação, a página sem JavaScript, a versão de impressão, o foco com a tecla Tab, o tamanho dos alvos de toque, as fontes, imagens grandes demais, uma varredura de acessibilidade com axe-core, e uma passada em Chromium, Firefox e WebKit com perfis de celular e tablet. Salva capturas de tela e PDFs de impressão.
 4. **Julgamento.** O agente olha as capturas e revisa o conteúdo com o agente `content-reviewer`: ortografia em todos os idiomas, checagem de fatos com fontes, autoria, títulos, textos alternativos, texto dos links, prontidão para busca por IA.
-5. **Passos seus.** Lista o que precisa do seu login ou dos seus aparelhos, com o caminho exato ([HUMAN_STEPS.md](skills/website-check/HUMAN_STEPS.md)).
-6. **Relatório.** `reports/<host>-<data>/REPORT.md`: um veredito, as correções de P0 a P3 com referências, o que passou, o que não deu para checar, sua lista de tarefas, as medições, e até cinco skills do [skills.sh](https://www.skills.sh) recomendadas conforme o site e os seus interesses ([RECOMMENDATIONS.md](skills/website-check/RECOMMENDATIONS.md)).
+5. **Passos seus.** Lista o que precisa do seu login ou dos seus aparelhos, com o caminho exato ([HUMAN_STEPS.md](skills/website-checkup/HUMAN_STEPS.md)).
+6. **Relatório.** `reports/<host>-<data>/REPORT.md`: um veredito, as correções de P0 a P3 com referências, o que passou, o que não deu para checar, sua lista de tarefas, as medições, e até cinco skills do [skills.sh](https://www.skills.sh) recomendadas conforme o site e os seus interesses ([RECOMMENDATIONS.md](skills/website-checkup/RECOMMENDATIONS.md)).
 
 ## Segurança
 

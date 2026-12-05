@@ -1,12 +1,12 @@
 {
-  "name": "websitecheck",
+  "name": "website-checkup",
   "owner": {
     "name": "jvlioczar"
   },
   "description": "Website QA agent for Claude Code: pre- and post-launch audits with a 97-item checklist, crawler, browser checks and a prioritised report.",
   "plugins": [
     {
-      "name": "websitecheck",
+      "name": "website-checkup",
       "source": "./",
       "description": "Website pre-launch and post-launch audit agent with checklist, crawler, browser checks and report.",
       "version": "1.0.0"

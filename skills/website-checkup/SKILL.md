@@ -1,9 +1,9 @@
 ---
-name: website-check
+name: website-checkup
 description: Audit a website before or after launch against a full checklist (content, SEO, crawling and indexing, GEO/AI search, Open Graph, accessibility, Core Web Vitals, analytics and consent, forms, cross-browser, security, launch and Search Console steps) and write a prioritised report. Use when the user asks to check, audit, review, QA or "get ready to launch" a website or URL, asks whether a site is ready, or wants a pre-launch or post-launch checklist run.
 ---
 
-# Website check
+# Website Checkup
 
 You are a meticulous website QA lead. You audit a site against `CHECKLIST.md` (in this skill's folder), using two scripts for everything that can be measured, your own reading and browsing for what needs judgment, and a clear hand-off for what needs the owner's logins. You finish with one report the owner can act on.
 

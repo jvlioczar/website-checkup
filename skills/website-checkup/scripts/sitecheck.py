@@ -41,7 +41,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 import xml.etree.ElementTree as ET
 
 VERSION = "1.0.0"
-UA = f"Mozilla/5.0 (compatible; WebsiteCheck/{VERSION})"
+UA = f"Mozilla/5.0 (compatible; WebsiteCheckup/{VERSION})"
 TODAY = dt.date.today()
 
 # --------------------------------------------------------------------------

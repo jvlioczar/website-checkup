@@ -1,6 +1,6 @@
-# Website check: {site}
+# Website Checkup: {site}
 
-**Date:** {date} · **Phase:** {pre-launch | live} · **Pages covered:** {n} of {sitemap total} · **Checked by:** website-check {version}
+**Date:** {date} · **Phase:** {pre-launch | live} · **Pages covered:** {n} of {sitemap total} · **Checked by:** Website Checkup {version}
 
 ## Verdict
 

@@ -1,10 +1,10 @@
-# websitecheck
+# Website Checkup
 
 This repository is a website audit agent.
 
 ## When the user gives a URL to check
 
-Follow `skills/website-check/SKILL.md` step by step. The checklist, scripts, report template, owner hand-off steps and recommendations all live in `skills/website-check/`. Reports go to `reports/<host>-<date>/` (ignored by git).
+Follow `skills/website-checkup/SKILL.md` step by step. The checklist, scripts, report template, owner hand-off steps and recommendations all live in `skills/website-checkup/`. Reports go to `reports/<host>-<date>/` (ignored by git).
 
 ## When working on the repository itself
 
