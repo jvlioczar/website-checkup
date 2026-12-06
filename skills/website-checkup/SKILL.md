@@ -59,14 +59,14 @@ python "<skill-dir>/scripts/sitecheck.py" https://example.com --phase <pre|post>
 ### 3. Browser checks
 
 ```bash
-python "<skill-dir>/scripts/browsercheck.py" https://example.com --from reports/<host>-<date>/sitecheck.json --out reports/<host>-<date>
+python "<skill-dir>/scripts/browsercheck.py" https://example.com --from reports/<host>-<date>/sitecheck.json --out reports/<host>-<date> --external
 ```
 
 Add `--locale pt-BR` (or the site's language) when the site changes content by browser language.
 
 If Playwright is missing: `pip install playwright` then `python -m playwright install chromium firefox webkit` (ask before installing anything on the user's machine). This produces `browsercheck.md`, screenshots and print PDFs.
 
-**Look at the screenshots** (open the PNG files): mobile and desktop widths, each browser engine, the focus screenshot, the print view and the no-JavaScript view. Note anything broken, overlapping, cut off, unreadable or off-brand. Screenshots are how you cover CON-05, CMP-01 to CMP-03, A11Y-03 and ESS-04 by eye.
+**Look at the screenshots** (open the PNG files): mobile and desktop widths, each browser engine, the focus screenshot, the print view, the no-JavaScript view and the share previews (`og_<page>.png`). Note anything broken, overlapping, cut off, unreadable or off-brand. Screenshots are how you cover CON-05, CMP-01 to CMP-03, A11Y-03, ESS-04 and SOC-02 by eye. Be strict with the share previews: any text or logo cut by a crop guide, touching the edge or too small to read is a finding, even when the script did not flag it.
 
 If a browser tool is available in your environment (an in-app browser or Chrome), use it for anything the scripts cannot do: open menus and modals, try the site search, read the cookie banner, try keyboard navigation on complex widgets.
 
@@ -79,7 +79,7 @@ Delegate to the `content-reviewer` agent when it is available, or do it yourself
 - SEO-01/SEO-02 quality (not only length): does each title and description describe its page?
 - SEO-04 quality: do alt texts describe the images?
 - GEO-03 answer-readiness and GEO-04 entity consistency (name, address, phone and profiles identical everywhere).
-- A11Y-04 link text, SOC-02 share-image look (open the `og:image` URLs), SOC-03 open the social links and confirm the accounts.
+- A11Y-04 link text, SOC-02 share previews (the `og_<page>.png` screenshots), SOC-03 open the social links and confirm the accounts.
 
 ### 5. Human hand-off
 

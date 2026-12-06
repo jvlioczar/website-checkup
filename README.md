@@ -92,7 +92,7 @@ python skills/website-checkup/scripts/browsercheck.py https://example.com --from
 
 1. **Scope.** Works out the phase (staging or live), the kind of site, the privacy law that applies and your interests.
 2. **`sitecheck.py`** crawls up to 60 pages (configurable) and checks robots.txt, sitemap, status codes, redirects, metadata, structured data, Open Graph, images, links, tags, security headers and exposed files. Optional: W3C validators, PageSpeed Insights, external links.
-3. **`browsercheck.py`** opens the pages in real browsers: nine widths from 320 to 2560 px, console errors, lab LCP and CLS, which tracking requests fire before any interaction, the page with JavaScript off, print view, Tab-key focus, touch-target sizes, web fonts, oversized images, an axe-core accessibility scan, and a pass in Chromium, Firefox and WebKit with phone and tablet profiles. Saves screenshots and print PDFs.
+3. **`browsercheck.py`** opens the pages in real browsers: nine widths from 320 to 2560 px, console errors, lab LCP and CLS, which tracking requests fire before any interaction, the page with JavaScript off, print view, Tab-key focus, touch-target sizes, web fonts, oversized images, an axe-core accessibility scan, share previews as they appear on Facebook, LinkedIn, X and chat apps (with crop guides, and a check that no text or logo is cut), and a pass in Chromium, Firefox and WebKit with phone and tablet profiles. Saves screenshots and print PDFs.
 4. **Judgment.** The agent looks at the screenshots and reviews the content with the `content-reviewer` agent: spelling in every language, fact-checking with sources, authorship, titles, alt text, link text, AI-search readiness.
 5. **Hand-off.** Lists the steps that need your logins or devices, with exact paths ([HUMAN_STEPS.md](skills/website-checkup/HUMAN_STEPS.md)).
 6. **Report.** `reports/<host>-<date>/REPORT.md`: a verdict, P0 to P3 fixes with references, what passed, what could not be checked, your to-do list, measurements, and up to five recommended skills from [skills.sh](https://www.skills.sh) that fit the site and your interests ([RECOMMENDATIONS.md](skills/website-checkup/RECOMMENDATIONS.md)).
@@ -110,7 +110,7 @@ Everything the plugin runs is readable Python and Markdown in this repository. N
 
 | When | Destination | What is sent |
 |---|---|---|
-| Always | The website you ask it to check | Ordinary HTTP requests (pages, robots.txt, sitemap, assets, a few probes such as `/.git/HEAD` and `/.env` to detect exposed files) |
+| Always | The website you ask it to check | Ordinary HTTP requests (pages, robots.txt, sitemap, assets, a few probes such as `/.git/HEAD` and `/.env` to detect exposed files), plus a few requests with the Facebook, X and LinkedIn crawler user agents to check that link previews are not blocked |
 | `--external` | The external sites that page links to, and other hosts the site points to | One HEAD or GET request per link; also follows redirects to other hosts and downloads sitemaps and `og:image` files hosted elsewhere (without the flag these are listed, not fetched) |
 | `--w3c` | `validator.w3.org`, `jigsaw.w3.org` | The URLs of the pages being validated |
 | `--psi` | `www.googleapis.com` (PageSpeed Insights API) | The page URL, and your `PSI_API_KEY` if set |

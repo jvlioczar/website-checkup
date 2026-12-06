@@ -20,6 +20,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import html
 import datetime as dt
 import json
 import os
@@ -64,6 +65,8 @@ TITLES = {
     "IDX-01": "Content is in the initial HTML",
     "ESS-04": "Print stylesheet",
     "SEO-04": "Image alt text",
+    "SOC-01": "Open Graph and Twitter/X cards",
+    "SOC-02": "Share previews look right",
     "A11Y-01": "Automated accessibility scan (axe-core)",
     "A11Y-02": "Landmarks and skip link",
     "A11Y-03": "Keyboard and focus",
@@ -81,7 +84,7 @@ TITLES = {
     "CMP-03": "Mobile and tablet browsers",
     "LCH-05": "Web fonts work in production",
 }
-ORDER = ["ESS", "MKP", "IDX", "SEO", "A11Y", "PERF", "ANL", "CMP", "LCH"]
+ORDER = ["ESS", "MKP", "IDX", "SEO", "SOC", "A11Y", "PERF", "ANL", "CMP", "LCH"]
 RANK = {"FAIL": 4, "WARN": 3, "INFO": 2, "PASS": 1, "SKIP": 0}
 ICON = {"FAIL": "❌", "WARN": "⚠️", "INFO": "ℹ️", "PASS": "✅", "SKIP": "⏭️"}
 
@@ -164,6 +167,100 @@ IMG_JS = r"""() => [...document.images].filter(i => i.complete && i.naturalWidth
 
 FONTS_JS = r"""async () => { await document.fonts.ready;
   return [...document.fonts].map(f => ({family: f.family.replace(/["']/g, ''), weight: f.weight, style: f.style, status: f.status})); }"""
+
+OG_JS = r"""() => {
+  const g = k => { const m = document.querySelector(`meta[property="${k}"], meta[name="${k}"]`);
+    return m ? (m.getAttribute('content') || '').trim() : null; };
+  const img = g('og:image') || g('twitter:image');
+  let abs = null;
+  try { abs = img ? new URL(img, location.href).href : null; } catch (e) { abs = img; }
+  return {title: g('og:title') || g('twitter:title') || document.title, description: g('og:description') || g('twitter:description') || g('description'),
+          image: abs, alt: g('og:image:alt'), site: g('og:site_name'), card: g('twitter:card'), host: location.hostname};
+}"""
+
+# One share card per platform style, plus the full image with crop guides.
+# Platform layouts change; these are close approximations for checking crops and text fit by eye.
+OG_PREVIEW = """<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:24px;background:#eef0f3;font-family:Helvetica,Arial,sans-serif;color:#1c1e21;width:1240px}
+h1{font-size:18px;margin:0 0 4px} .src{font-size:12px;color:#555;margin:0 0 18px;word-break:break-all}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap} .lab{font-size:12px;font-weight:700;color:#555;margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.card{background:#fff;border:1px solid #dadde1;overflow:hidden}
+.wide{width:500px} .wide .im{aspect-ratio:1.91/1} .x{width:500px;border-radius:16px} .x .im{aspect-ratio:2/1}
+.im{background:#ccd0d5;overflow:hidden} .im img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{padding:10px 12px} .dom{font-size:12px;color:#65676b;text-transform:uppercase}
+.t{font-weight:700;font-size:16px;line-height:20px;max-height:40px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.d{font-size:14px;line-height:18px;color:#65676b;max-height:18px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+.chat{width:380px;background:#d9fdd3;border-radius:10px;padding:6px} .chat .in{display:flex;gap:8px;background:#f0f2f5;border-radius:8px;overflow:hidden}
+.chat .sq{width:96px;height:96px;flex:none;background:#ccd0d5} .chat .sq img{width:100%;height:100%;object-fit:cover;display:block}
+.chat .t{font-size:14px;line-height:18px;max-height:36px} .chat .d{font-size:13px;max-height:34px;-webkit-line-clamp:2}
+.full{position:relative;display:inline-block;margin-top:8px} .full img{max-width:1100px;max-height:640px;display:block}
+.g{position:absolute;box-sizing:border-box;pointer-events:none} .g span{position:absolute;top:2px;left:4px;font-size:11px;font-weight:700;padding:1px 4px;background:rgba(255,255,255,.85)}
+</style></head><body>
+<h1>Share preview</h1><p class="src">Page: __PAGE__<br>og:image: __IMG__</p>
+<div class="row">
+ <div><p class="lab">Facebook / LinkedIn (1.91:1)</p><div class="card wide"><div class="im"><img id="i1" src="__IMG__"></div>
+  <div class="meta"><div class="dom">__HOST__</div><div class="t" id="t1">__TITLE__</div><div class="d">__DESC__</div></div></div></div>
+ <div><p class="lab">X large card (2:1)</p><div class="card x"><div class="im"><img src="__IMG__"></div>
+  <div class="meta"><div class="t">__TITLE__</div><div class="dom">__HOST__</div></div></div></div>
+ <div><p class="lab">WhatsApp / iMessage small (square crop)</p><div class="chat"><div class="in"><div class="sq"><img src="__IMG__"></div>
+  <div class="meta"><div class="t">__TITLE__</div><div class="d">__DESC__</div><div class="dom">__HOST__</div></div></div></div></div>
+</div>
+<p class="lab" style="margin-top:22px">Full image with crop guides: blue = 1.91:1, green = 2:1, orange = square, grey = keep text inside (5% margin)</p>
+<div class="full" id="full"><img id="i0" src="__IMG__"></div>
+<script>
+const im = document.getElementById('i0');
+function guides(){ const W = im.clientWidth, H = im.clientHeight, f = document.getElementById('full');
+  const box = (r, c, lab, dash) => { let w = W, h = W / r; if (h > H) { h = H; w = H * r; }
+    const d = document.createElement('div'); d.className = 'g';
+    Object.assign(d.style, {left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px', border: `3px ${dash} ${c}`});
+    d.innerHTML = '<span style="color:' + c + '">' + lab + '</span>'; f.appendChild(d); };
+  box(1.91, '#1877f2', '1.91:1', 'solid'); box(2, '#00a86b', '2:1', 'dashed'); box(1, '#f08c00', 'square', 'dashed');
+  const m = document.createElement('div'); m.className = 'g';
+  Object.assign(m.style, {left: W * .05 + 'px', top: H * .05 + 'px', width: W * .9 + 'px', height: H * .9 + 'px', border: '2px dotted #666'}); f.appendChild(m); }
+if (im.complete) guides(); else im.addEventListener('load', guides);
+</script></body></html>"""
+
+# Runs on the image itself (the browser's image view), so the canvas is readable.
+# Finds "ink" (pixels unlike the plain background) on each crop line and in the 5% margin.
+# Photos and busy backgrounds are skipped: there the crop must be judged by eye.
+OG_EDGE_JS = r"""async () => {
+  const im = document.images[0];
+  if (!im) return {err: 'no image'};
+  try { await im.decode(); } catch (e) {}
+  const W = im.naturalWidth, H = im.naturalHeight;
+  if (!W || !H) return {err: 'not decoded'};
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, W, H).data;
+  const px = (i, j) => { const k = (j * W + i) * 4; return [d[k], d[k + 1], d[k + 2], d[k + 3]]; };
+  const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const corners = [px(2, 2), px(W - 3, 2), px(2, H - 3), px(W - 3, H - 3)], bg = corners[0];
+  if (!corners.every(q => dist(q, bg) < 40)) return {photo: true};
+  const ink = (i, j) => { const q = px(i, j); return q[3] > 32 && dist(q, bg) > 60; };
+  let tot = 0, ic = 0;
+  for (let j = 0; j < H; j += 4) for (let i = 0; i < W; i += 4) { tot++; if (ink(i, j)) ic++; }
+  if (ic / tot > 0.45) return {photo: true};
+  const col = i => { let n = 0; for (let j = 0; j < H; j++) if (ink(i, j)) n++; return n; };
+  const row = j => { let n = 0; for (let i = 0; i < W; i++) if (ink(i, j)) n++; return n; };
+  const res = {photo: false, w: W, h: H, crops: {}};
+  for (const [name, r] of [['1.91:1', 1.91], ['2:1', 2], ['square', 1]]) {
+    let w = W, h = W / r; if (h > H) { h = H; w = H * r; }
+    const x0 = Math.round((W - w) / 2), x1 = Math.round((W + w) / 2) - 1, y0 = Math.round((H - h) / 2), y1 = Math.round((H + h) / 2) - 1;
+    let cut = 0, out = 0;
+    if (x0 > 2) cut += col(x0) + col(x1);
+    if (y0 > 2) cut += row(y0) + row(y1);
+    for (let j = 0; j < H; j += 3) for (let i = 0; i < W; i += 3)
+      if ((i < x0 || i > x1 || j < y0 || j > y1) && ink(i, j)) out++;
+    res.crops[name] = cut;
+    res.lost = res.lost || {}; res.lost[name] = out;
+  }
+  const mx = Math.round(W * .05), my = Math.round(H * .05);
+  let band = 0;
+  for (let j = 0; j < H; j += 2) for (let i = 0; i < W; i += 2)
+    if ((i < mx || i >= W - mx || j < my || j >= H - my) && ink(i, j)) band++;
+  res.margin = band;
+  return res;
+}"""
 
 PRINT_JS = r"""() => {
   const vis = sel => [...document.querySelectorAll(sel)].filter(e => { const s = getComputedStyle(e);
@@ -250,6 +347,8 @@ class BrowserCheck:
         else:
             self.out = os.path.join("reports", f"{host}-{TODAY}")
         self.loc = {"locale": args.locale} if args.locale else {}
+        self.og = {}
+        self.og_checked = set()
         self.shots = os.path.join(self.out, "screenshots")
         os.makedirs(self.shots, exist_ok=True)
         pages = [self.home]
@@ -295,6 +394,10 @@ class BrowserCheck:
             ctx.close()
             return
         page.wait_for_timeout(2500)
+        try:
+            self.og[url] = page.evaluate(OG_JS)
+        except PWError:
+            pass
 
         # MKP-03
         errs = sorted(set(errors))
@@ -534,6 +637,91 @@ class BrowserCheck:
                 r.add("MKP-07", "PASS", f"Without JavaScript: {ratio:.0%} of the text and {links} of {on['a']} links remain.", url)
         safe(r, "MKP-07", url)(nojs)
 
+    # ------------------------------------------------------------- share previews
+    def share_previews(self, browser):
+        r = self.r
+        done = 0
+        for url, og in self.og.items():
+            if done >= self.args.og_pages:
+                break
+            img = og.get("image")
+            if not img:
+                r.add("SOC-01", "FAIL", "No og:image: shared links show no picture.", url)
+                continue
+            site = (urlparse(self.home).hostname or "").removeprefix("www.")
+            if not same_host(img, site) and not self.args.external:
+                r.add("SOC-02", "INFO", f"og:image is on another host; preview not rendered (run with --external): {img}", url)
+                continue
+            done += 1
+            esc = lambda v: html.escape(v or "", quote=True)
+            doc = (OG_PREVIEW.replace("__PAGE__", esc(url)).replace("__IMG__", esc(img))
+                   .replace("__HOST__", esc((og.get("host") or "").upper())).replace("__TITLE__", esc(og.get("title")))
+                   .replace("__DESC__", esc(og.get("description"))))
+            ctx = browser.new_context(viewport={"width": 1290, "height": 900}, device_scale_factor=1)
+            try:
+                pg = ctx.new_page()
+                pg.set_content(doc, wait_until="load", timeout=30000)
+                pg.wait_for_timeout(500)
+                st = pg.evaluate("""() => { const i = document.getElementById('i0'), t = document.getElementById('t1');
+                    return {ok: i.complete && i.naturalWidth > 0, w: i.naturalWidth, h: i.naturalHeight,
+                            cut: t.scrollHeight > t.clientHeight + 1}; }""")
+                name = f"og_{slug(url)}.png"
+                pg.screenshot(path=os.path.join(self.shots, name), full_page=True)
+            except (PWError, PWTimeout) as e:
+                r.add("SOC-02", "SKIP", f"Preview could not be rendered: {str(e).splitlines()[0][:120]}", url)
+                continue
+            finally:
+                ctx.close()
+            if not st["ok"]:
+                r.add("SOC-01", "FAIL", f"og:image does not display in a browser (broken or not an image): {img}", url)
+                continue
+            self.og_edges(browser, img, url)
+            msg = (f"Preview rendered ({st['w']}×{st['h']}): screenshots/{name}. Look at it: text and logo inside the grey margin "
+                   "and the blue and orange crops, nothing cut or overlapping, readable at thumbnail size, the right image for this page.")
+            r.add("SOC-02", "INFO", msg, url)
+            if st["cut"]:
+                r.add("SOC-02", "WARN", f"The title does not fit two lines of a Facebook/LinkedIn-style card and gets cut: '{(og.get('title') or '')[:90]}'", url)
+        if done:
+            r.add("SOC-02", "INFO", "Platforms cache previews: after fixing an image or title, ask the owner to rescrape the URL in the "
+                  "Facebook Sharing Debugger and LinkedIn Post Inspector (see HUMAN_STEPS.md).")
+
+    def og_edges(self, browser, img, url):
+        """Flag text or logos that cross a crop line or sit in the outer 5% of the share image."""
+        if img in self.og_checked:
+            return
+        self.og_checked.add(img)
+        r = self.r
+        ctx = browser.new_context(viewport={"width": 1300, "height": 900})
+        try:
+            pg = ctx.new_page()
+            if goto(pg, img) is None:
+                return
+            e = pg.evaluate(OG_EDGE_JS)
+        except (PWError, PWTimeout):
+            return
+        finally:
+            ctx.close()
+        if e.get("err"):
+            return
+        if e.get("photo"):
+            r.add("SOC-02", "INFO", f"The share image is a photo or busy design, so crops are not measured automatically; "
+                  f"check the crop guides in the preview by eye: {img}", url)
+            return
+        where = {"1.91:1": "Facebook and LinkedIn", "2:1": "X large cards", "square": "small square thumbnails (some chat apps)"}
+        lost = e.get("lost", {})
+        for name, n in e["crops"].items():
+            st = "FAIL" if name == "1.91:1" else "WARN"
+            if n > 3:
+                r.add("SOC-02", st, f"Text or logo crosses the {name} crop line, so it gets cut in {where[name]}. "
+                      f"Keep important content inside the crop guides: {img}", url)
+            elif lost.get(name, 0) > 20:
+                r.add("SOC-02", st, f"Some text or graphics sit entirely outside the {name} crop, so they disappear in {where[name]}: {img}", url)
+        if e.get("margin", 0) > 40:
+            r.add("SOC-02", "WARN", f"Content reaches the outer 5% of the share image; text there can touch or pass the edge "
+                  f"in previews with rounded corners or tighter crops: {img}", url)
+        if not any(n > 3 for n in e["crops"].values()) and not any(v > 20 for v in lost.values()) and e.get("margin", 0) <= 40:
+            r.add("SOC-02", "PASS", f"Nothing crosses the 1.91:1, 2:1 or square crop lines, and the 5% margin is clear: {img}", url)
+
     # ------------------------------------------------------------- engines
     def engines(self, pw):
         devices = pw.devices
@@ -608,6 +796,8 @@ class BrowserCheck:
             for i, url in enumerate(self.pages):
                 self.log(f"[{i + 1}/{len(self.pages)}] {url}")
                 self.check_page(browser, url, deep=i < self.args.deep_pages)
+            self.log("Share previews…")
+            self.share_previews(browser)
             browser.close()
             if not self.args.no_engines:
                 self.log("Cross-browser pass…")
@@ -658,6 +848,8 @@ def main():
     ap.add_argument("--tab-steps", type=int, default=25)
     ap.add_argument("--out", default=None, help="output folder (default: the folder of --from, else reports/<host>-<date>)")
     ap.add_argument("--locale", default=None, help="browser language, e.g. pt-BR (default en-US)")
+    ap.add_argument("--og-pages", type=int, default=6, help="pages whose share preview is rendered")
+    ap.add_argument("--external", action="store_true", help="also render share images hosted on other sites")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
     args.engines = [e.strip() for e in args.engines.split(",")]

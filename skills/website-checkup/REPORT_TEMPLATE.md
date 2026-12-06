@@ -76,5 +76,5 @@ For each problem:
 
 - `sitecheck.md` / `sitecheck.json` — automated crawl
 - `browsercheck.md` / `browsercheck.json` — browser checks
-- `screenshots/` — every width, browser engine, focus, print and no-JavaScript view
+- `screenshots/` — every width, browser engine, focus, print and no-JavaScript view, and the share previews (`og_*.png`)
 - `print_*.pdf` — print previews

@@ -88,7 +88,14 @@ Guide: [Cloudflare Web Analytics: get started](https://developers.cloudflare.com
 
 Guide: [Optimizing for generative AI features on Google Search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
 
-### 7. Watch the first weeks (PST-06)
+### 7. Check and refresh the share previews (SOC-02)
+Platforms keep a cached copy of each preview, so a fixed image or title can still show the old version.
+1. Open the [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/), paste the URL and click **Scrape Again**. Check the image, title and description.
+2. Paste the same URL into the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/).
+3. Send the link to yourself in WhatsApp (it builds its own preview when you paste the link) and paste it into a draft post on X to see the real cards.
+4. Repeat for each main page whose share image or title changed.
+
+### 8. Watch the first weeks (PST-06)
 - After 3–14 days: Search Console › **Pages** (why pages are not indexed), **Core Web Vitals**, **Enhancements**.
 - Search Google for `site:example.com`.
 - Set up uptime and certificate-expiry alerts (for example [UptimeRobot](https://uptimerobot.com/) or your host's monitoring).

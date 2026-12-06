@@ -330,15 +330,18 @@ GEO (Generative Engine Optimization) means making the site easy for AI search an
 ## 7. Social sharing
 
 ### SOC-01 · Open Graph and Twitter/X cards on every page
-**P1** · 🤖
-- **Check:** `og:title`, `og:description`, `og:image` (absolute URL), `og:url`, `og:type`, `og:site_name`, `og:locale`; `twitter:card` set to `summary_large_image`. Values match each page, not the home page everywhere.
-- **Pass:** every page has a complete set and the image URL loads.
-- **Refs:** [The Open Graph protocol](https://ogp.me/)
+**P1** · 🤖 🌐
+- **Check:** `og:title`, `og:description`, `og:image` (absolute URL), `og:image:alt`, `og:url`, `og:type`, `og:site_name`, `og:locale`; `twitter:card` set to `summary_large_image`. Values match each page, not the home page everywhere.
+- **Text:** reads exactly as it should in a preview: no template leftovers (`{{ title }}`, `undefined`, `null`), no entities shown as text (`&amp;`, `&#39;`), no HTML tags; the title fits about two lines and the description starts with the point.
+- **Image:** loads with status 200 for a normal visitor **and** for the platforms' crawlers (Facebook, X, LinkedIn), which bot protection such as Cloudflare can block; is a real JPG, PNG or WebP (not SVG, not AVIF, not an HTML page sent with status 200 for a missing file); is at least 200×200 and at most 8 MB (Facebook's limits), ideally 1200×630 and well under 1 MB; downloads quickly; and `og:image:width`/`og:image:height`, if present, match the real file.
+- **Pass:** every page has a complete, clean set, and every share image loads as an image for the crawlers.
+- **Refs:** [The Open Graph protocol](https://ogp.me/) · [Meta: images in link shares](https://developers.facebook.com/docs/sharing/webmasters/images/)
 
-### SOC-02 · Share images in the site's visual identity
-**P2** · 🧭 👤
-- **Check:** the share images use the brand's colours, type and logo; 1200×630 px; text readable at small sizes; important content away from the edges. Test the real preview in the platform debuggers.
-- **Pass:** previews look right on Facebook, LinkedIn, WhatsApp and X.
+### SOC-02 · Share previews look right
+**P1** · 🌐 🧭 👤
+- **Why:** a share image that is cropped through its text, a title cut mid-word or a blank preview looks broken exactly where people first meet the site.
+- **Check:** `browsercheck.py` renders each page's preview as a Facebook/LinkedIn card (1.91:1), an X large card (2:1) and a small square chat thumbnail, plus the full image with crop guides (`screenshots/og_<page>.png`). It also measures whether text or a logo crosses a crop line, sits outside a crop or reaches the outer 5% of the image. Look at every preview: text and logo inside the guides, nothing cut, overlapping or touching the edge, readable at thumbnail size, the brand's colours, type and logo, and the right image for each page. Then check the real preview in the platform debuggers, which also refresh their cached copy.
+- **Pass:** nothing crosses or falls outside the 1.91:1 crop, important content stays inside the 2:1 and square crops, and the previews look right on Facebook, LinkedIn, WhatsApp and X.
 - **Refs:** [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) · [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) · [OpenGraph.xyz preview](https://www.opengraph.xyz/)
 
 ### SOC-03 · Social links are correct

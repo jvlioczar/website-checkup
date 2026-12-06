@@ -556,6 +556,33 @@ def same_site(url, base_host):
     return norm_host(urlparse(url).hostname) == norm_host(base_host)
 
 
+# Open Graph text problems that show up as-is in share previews
+OG_TEMPLATE = re.compile(r"\{\{|\}\}|\{%|%\}|\$\{|<%|%>|(?<![\w%])%s\b|\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b")
+OG_ENTITY = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d+|#x[0-9a-fA-F]+);")
+OG_TAG = re.compile(r"</?[a-zA-Z][^>]*>")
+SOCIAL_CRAWLERS = {"Facebook": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+                   "X": "Twitterbot/1.0", "LinkedIn": "LinkedInBot/1.0 (compatible; Mozilla/5.0)"}
+
+
+def image_kind(b: bytes):
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if b[:2] == b"\xff\xd8":
+        return "jpeg"
+    if b[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "webp"
+    if b[4:12] in (b"ftypavif", b"ftypavis"):
+        return "avif"
+    head = b[:400].lstrip().lower()
+    if head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in head):
+        return "svg"
+    if head.startswith((b"<!doctype", b"<html")):
+        return "html"
+    return None
+
+
 def image_size(b: bytes):
     try:
         if b[:8] == b"\x89PNG\r\n\x1a\n":
@@ -1181,6 +1208,7 @@ class Auditor:
         trackers_found = defaultdict(set)
         immediate = defaultdict(set)
         og_images = {}
+        og_data, og_no_alt, og_titles = {}, [], defaultdict(list)
         any_privacy = False
         missing_privacy = []
         form_pages = []
@@ -1373,7 +1401,45 @@ class Auditor:
             if ogi:
                 if not ogi.startswith("http"):
                     r.add("SOC-01", "WARN", f"og:image must be an absolute URL: {ogi}", url)
-                og_images.setdefault(urljoin(url, ogi), url)
+                elif ogi.startswith("http://") and self.scheme == "https":
+                    r.add("SOC-01", "WARN", f"og:image uses http:// on an https site: {ogi}", url)
+                if re.search(r"\s", ogi.strip()):
+                    r.add("SOC-01", "WARN", f"og:image URL has spaces; encode them (%20): {ogi}", url)
+                full = urljoin(url, ogi.strip())
+                info = og_images.setdefault(full, {"pages": [], "declared": None})
+                info["pages"].append(url)
+                dw, dh = pg.meta("og:image:width"), pg.meta("og:image:height")
+                if dw and dh and dw.strip().isdigit() and dh.strip().isdigit():
+                    info["declared"] = (int(dw), int(dh))
+                if not pg.meta("og:image:alt"):
+                    og_no_alt.append(url)
+            # Share text exactly as platforms will print it
+            og_data[url] = {k: pg.meta(k) for k in ("og:title", "og:description", "og:image", "og:image:alt",
+                                                    "og:site_name", "twitter:card", "twitter:title",
+                                                    "twitter:description", "twitter:image")}
+            for key in ("og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description"):
+                val = pg.meta(key)
+                if not val:
+                    continue
+                if OG_TEMPLATE.search(val):
+                    r.add("SOC-01", "FAIL", f"{key} has template leftovers that will show in the preview: '{val[:120]}'", url)
+                if OG_ENTITY.search(val):
+                    r.add("SOC-01", "FAIL", f"{key} is escaped twice, so the preview shows '{OG_ENTITY.search(val).group(0)}' as text: '{val[:120]}'", url)
+                if OG_TAG.search(val):
+                    r.add("SOC-01", "FAIL", f"{key} contains HTML tags that will show as text: '{val[:120]}'", url)
+            ogt = (pg.meta("og:title") or "").strip()
+            ogd = (pg.meta("og:description") or "").strip()
+            if ogt:
+                og_titles[ogt.lower()].append(url)
+                if len(ogt) > 88:
+                    r.add("SOC-01", "WARN", f"og:title has {len(ogt)} characters; previews show about two lines, so the end will likely be cut: '{ogt[:100]}'", url)
+            if ogd and len(ogd) > 200:
+                r.add("SOC-01", "INFO", f"og:description has {len(ogd)} characters; previews show only the first line or two, so put the point first.", url)
+            tc = (pg.meta("twitter:card") or "").strip()
+            if tc and tc not in ("summary", "summary_large_image", "app", "player"):
+                r.add("SOC-01", "FAIL", f"twitter:card value '{tc}' is not valid (use summary_large_image).", url)
+            elif tc == "summary" and ogi:
+                r.add("SOC-01", "INFO", "twitter:card is 'summary', so X shows the image as a small square; use summary_large_image for a wide card.", url)
             ogu = pg.meta("og:url")
             if ogu and not same_site(urljoin(url, ogu), self.host):
                 r.add("LCH-02", "FAIL", f"og:url points to another host: {ogu}", url)
@@ -1543,25 +1609,93 @@ class Auditor:
                 r.add("IDX-09", "WARN", f"{len(problems)} hreflang issues: " + "; ".join(problems[:6]))
             else:
                 r.add("IDX-09", "PASS", f"hreflang sets complete on {len(hreflang_map)} pages.")
-        # OG image check
-        for img, page_url in list(og_images.items())[:5]:
-            if not same_site(img, self.host) and not EXTERNAL_OK:
-                r.add("SOC-01", "INFO", f"og:image is on another host and was not downloaded (run with --external to check it): {img}", page_url)
-                continue
-            resp = fetch(img, max_bytes=600_000)
-            if resp.status != 200:
-                r.add("SOC-01", "FAIL", f"og:image does not load ({resp.status or resp.error}): {img}", page_url)
-                continue
-            size = image_size(resp.body)
-            if size:
-                w, h = size
-                if w < 1200 or abs(w / max(h, 1) - 1.91) > 0.15:
-                    r.add("SOC-01", "WARN", f"og:image is {w}×{h}; 1200×630 is recommended: {img}", page_url)
-                else:
-                    r.add("SOC-01", "PASS", f"og:image is {w}×{h}: {img}")
+        self.check_open_graph(og_images, og_data, og_no_alt, og_titles)
         if social_links:
             self.r.data["social_links"] = sorted(social_links)
             r.add("SOC-03", "INFO", f"{len(social_links)} social links found; open each to confirm the account: " + ", ".join(sorted(social_links)[:10]))
+
+    def check_open_graph(self, og_images, og_data, og_no_alt, og_titles):
+        """Share previews: the image must load as a real image for the platforms' crawlers,
+        at a size and shape they accept, and the text must read cleanly."""
+        r = self.r
+        self.r.data["open_graph"] = og_data
+        if og_no_alt:
+            r.add("SOC-01", "INFO", f"{len(og_no_alt)} pages have og:image without og:image:alt (a text description of the share image).",
+                  og_no_alt[0])
+        dup = {t: us for t, us in og_titles.items() if len(us) > 2}
+        for t, us in list(dup.items())[:3]:
+            r.add("SOC-01", "WARN", f"{len(us)} pages share the same og:title '{t[:70]}'; each page should describe itself.", us[0])
+        # Social crawlers must be able to read the pages themselves
+        for u in list(og_data)[:3]:
+            for name, agent in SOCIAL_CRAWLERS.items():
+                resp = fetch(u, headers={"User-Agent": agent}, max_bytes=200_000)
+                if resp.status != 200:
+                    r.add("SOC-01", "FAIL", f"The {name} crawler gets {resp.status or resp.error} for this page, so its link previews "
+                          "will be empty. Check bot protection (for example Cloudflare's bot settings or a firewall).", u)
+        report = {}
+        for img, info in list(og_images.items())[:12]:
+            pages = info["pages"]
+            where = pages[0]
+            more = f" (used on {len(pages)} pages)" if len(pages) > 1 else ""
+            if not same_site(img, self.host) and not EXTERNAL_OK:
+                r.add("SOC-01", "INFO", f"og:image is on another host and was not downloaded (run with --external to check it): {img}", where)
+                continue
+            t0 = time.time()
+            resp = fetch(img, max_bytes=2_000_000)
+            secs = time.time() - t0
+            rec = {"status": resp.status, "pages": pages}
+            report[img] = rec
+            if resp.status != 200:
+                r.add("SOC-01", "FAIL", f"og:image does not load ({resp.status or resp.error}): {img}{more}", where)
+                continue
+            if len(resp.chain) > 1:
+                r.add("SOC-01", "WARN", f"og:image redirects ({' → '.join(str(c) for _, c in resp.chain)}); point og:image at the final URL: {img}", where)
+            kind = image_kind(resp.body)
+            rec["format"] = kind
+            ctype = resp.ctype.split(";")[0]
+            if kind == "html" or "html" in ctype:
+                r.add("SOC-01", "FAIL", f"og:image answers with an HTML page instead of an image (often a missing file that the site turns into its home page): {img}{more}", where)
+                continue
+            if kind in ("svg", "avif") or ctype in ("image/svg+xml", "image/avif"):
+                r.add("SOC-01", "FAIL", f"og:image is {kind or ctype}, which most share previews do not display; use JPG or PNG (WebP works on most): {img}{more}", where)
+                continue
+            if not ctype.startswith("image/"):
+                r.add("SOC-01", "WARN", f"og:image is served as '{ctype or 'no Content-Type'}' instead of image/*: {img}", where)
+            clen = resp.header("Content-Length")
+            nbytes = int(clen) if clen.isdigit() else len(resp.body)
+            capped = not clen.isdigit() and len(resp.body) >= 2_000_000
+            rec["bytes"] = nbytes
+            if nbytes > 8 * 1024 * 1024:
+                r.add("SOC-01", "FAIL", f"og:image is {nbytes / 1048576:.1f} MB; Facebook rejects files over 8 MB: {img}", where)
+            elif nbytes > 1024 * 1024 or capped:
+                r.add("SOC-01", "WARN", f"og:image is {'over 2' if capped else f'{nbytes / 1048576:.1f}'} MB; a smaller file (under 1 MB) loads faster and more reliably in previews: {img}", where)
+            if secs > 3:
+                r.add("SOC-01", "WARN", f"og:image took {secs:.1f} s to download; slow images can be skipped by preview crawlers: {img}", where)
+            # crawler access to the image itself
+            for name, agent in list(SOCIAL_CRAWLERS.items())[:1]:
+                cr = fetch_once(img, method="HEAD", headers={"User-Agent": agent})
+                if cr.status in (401, 403, 429, 503):
+                    r.add("SOC-01", "FAIL", f"The {name} crawler gets {cr.status} for the og:image, so previews will have no image: {img}", where)
+            size = image_size(resp.body)
+            if not size:
+                r.add("SOC-01", "INFO", f"Could not read the og:image dimensions ({kind or ctype}); check it by eye: {img}", where)
+                continue
+            w, h = size
+            rec["size"] = [w, h]
+            if w < 200 or h < 200:
+                r.add("SOC-01", "FAIL", f"og:image is {w}×{h}; Facebook needs at least 200×200: {img}{more}", where)
+            elif w < 600 or h < 315:
+                r.add("SOC-01", "WARN", f"og:image is {w}×{h}; below 600×315 it shows as a small thumbnail. Use 1200×630: {img}{more}", where)
+            elif abs(w / max(h, 1) - 1.91) > 0.1:
+                r.add("SOC-01", "WARN", f"og:image is {w}×{h} (ratio {w / max(h, 1):.2f}:1); wide previews crop it to about 1.91:1, "
+                      f"so edges get cut. Use 1200×630: {img}{more}", where)
+            else:
+                r.add("SOC-01", "PASS", f"og:image is a {kind.upper() if kind else 'image'} of {w}×{h}, {nbytes // 1024} KB: {img}{more}")
+            dec = info.get("declared")
+            if dec and (abs(dec[0] - w) > 2 or abs(dec[1] - h) > 2):
+                r.add("SOC-01", "WARN", f"og:image:width/height say {dec[0]}×{dec[1]} but the file is {w}×{h}; previews can be cropped or "
+                      f"stretched. Fix the tags or the file: {img}", where)
+        self.r.data["og_images"] = report
 
     def check_home_assets(self):
         home = self.pages.get(self.start)
